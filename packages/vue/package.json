@@ -1,6 +1,6 @@
 {
   "name": "@bitoflab/liquid-glass-vue",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Liquid Glass components for Vue 3, modeled on iOS 27. Unofficial; not affiliated with Apple.",
   "license": "MIT",
   "repository": {

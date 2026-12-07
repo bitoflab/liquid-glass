@@ -69,22 +69,7 @@ function show(at: DOMRectReadOnly | null) {
   else open.value = true
 }
 
-watch(
-  open,
-  (v) => {
-    if (v) {
-      style.value = { left: '0px', top: '0px', visibility: 'hidden' }
-      nextTick(place)
-      on()
-    } else {
-      box = null
-      off()
-    }
-  },
-  { immediate: true },
-)
-watch(page, () => nextTick(place))
-
+// Declare the listeners before the watch below: it runs at once (immediate) and calls off().
 function outside(e: PointerEvent) {
   if (!panel.value?.contains(e.target as Node)) open.value = false
 }
@@ -104,6 +89,22 @@ function off() {
   removeEventListener('resize', close)
   removeEventListener('scroll', close, true)
 }
+
+watch(
+  open,
+  (v) => {
+    if (v) {
+      style.value = { left: '0px', top: '0px', visibility: 'hidden' }
+      nextTick(place)
+      on()
+    } else {
+      box = null
+      off()
+    }
+  },
+  { immediate: true },
+)
+watch(page, () => nextTick(place))
 
 let stop: (() => void) | null = null
 onMounted(() => {
