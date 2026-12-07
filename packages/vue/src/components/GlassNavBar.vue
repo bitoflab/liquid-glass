@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { trackLargeTitle } from '@bitoflab/liquid-glass-core'
 import { useSurface } from '../composables/context'
+import { useScrollEdges } from '../composables/useScrollEdges'
 
 /**
  * Top bar. Not glass itself (as on iOS 26 and 27): the buttons in it are.
@@ -53,6 +54,10 @@ onMounted(attach)
 // The surface sets its scroller after this bar mounts.
 watch([active, scroller], () => nextTick(attach))
 onBeforeUnmount(detach)
+
+// Without the collapsing title, the edge follows the scroll on its own.
+const edges = useScrollEdges(bar, () => props.edge && !active.value)
+const auto = computed(() => edges.tracking.value)
 </script>
 
 <template>
@@ -62,6 +67,8 @@ onBeforeUnmount(detach)
     :class="{
       'lg-navbar--large': large,
       'lg-edge-top': edge,
+      'lg-edge-auto': auto,
+      'is-under': auto && edges.top.value,
       'is-tracking': tracking,
       'is-scrolled': scrolled,
       'is-collapsed': collapsed,

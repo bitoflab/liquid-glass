@@ -12,8 +12,8 @@ Where WebGL2 is not available, every component keeps a CSS look (`backdrop-filte
 
 | Package | For | Contents |
 | --- | --- | --- |
-| [`@bitoflab/liquid-glass-vue`](packages/vue) | Vue 3.5+ | 34 components, `useGlass`, `glassSettings` |
-| [`@bitoflab/liquid-glass-react`](packages/react) | React 19+ | The same 34 components, `useGlass`, `useGlassSettings` |
+| [`@bitoflab/liquid-glass-vue`](packages/vue) | Vue 3.5+ | 36 components, `useGlass`, `glassSettings` |
+| [`@bitoflab/liquid-glass-react`](packages/react) | React 19+ | The same 36 components, `useGlass`, `useGlassSettings` |
 | [`@bitoflab/liquid-glass-core`](packages/core) | Plain JavaScript | The glass engine and the shared styles. The Vue and React packages use it. |
 
 ## Components
@@ -23,8 +23,8 @@ The Vue and React packages have the same components, with the same names. The pr
 | Family | Components |
 | --- | --- |
 | Foundation | `GlassSurface`, `GlassPanel`, `GlassGroup` |
-| Controls | `GlassButton`, `GlassButtonGroup`, `GlassToggle`, `GlassCheckbox`, `GlassSlider`, `GlassSlideToConfirm`, `GlassSegmented`, `GlassSearchField`, `GlassTextField`, `GlassStepper`, `GlassSelect` |
-| Bars | `GlassTabBar`, `GlassNavBar`, `GlassToolbar` |
+| Controls | `GlassButton`, `GlassButtonGroup`, `GlassToggle`, `GlassCheckbox`, `GlassSlider`, `GlassSlideToConfirm`, `GlassSegmented`, `GlassSearchField`, `GlassTextField`, `GlassStepper`, `GlassSelect`, `GlassColorPicker` |
+| Bars | `GlassTabBar`, `GlassNavBar`, `GlassToolbar`, `GlassScrollEdge` |
 | Overlays | `GlassSheet`, `GlassAlert`, `GlassPopover`, `GlassMenu`, `GlassConfirmationDialog`, `GlassContextMenu`, `GlassToast` |
 | Values | `GlassPicker`, `GlassDatePicker`, `GlassProgress`, `GlassGauge`, `GlassPageControl`, `GlassBadge` |
 | Lists | `GlassList`, `GlassListSection`, `GlassListRow`, `GlassDisclosure` |
@@ -88,10 +88,12 @@ The React props follow the Vue props. These rules convert one to the other:
 | An event, such as `@select` | A callback prop, such as `onSelect` |
 | A scoped slot, such as `#trigger="{ open, toggle }"` | A prop or `children` that takes a function |
 
-Three props have a different name in React:
+These props and events have a different name in React:
 
 - `GlassGauge`: the `#value` slot is the `valueLabel` prop.
-- `GlassTabBar`: the `#icon` slot is the `renderIcon` prop.
+- `GlassTabBar`: the `#icon` slot is the `renderIcon` prop. The `#bottom-accessory` slot is the `bottomAccessory` prop (a node, or a function of the placement).
+- `GlassListRow`: the `action` event is `onAction`.
+- `GlassColorPicker`: the `update:swatches` event is `onSwatchesChange`.
 - `GlassTextField`: the `autocomplete` prop is `autoComplete`.
 
 ### Plain JavaScript

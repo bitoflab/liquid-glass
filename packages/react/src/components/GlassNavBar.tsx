@@ -2,6 +2,7 @@ import { useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from 
 import { trackLargeTitle } from '@bitoflab/liquid-glass-core'
 import { useSurface } from '../context'
 import { useIsoLayoutEffect, useMergeRefs } from '../hooks'
+import { useScrollEdges } from '../scrollEdges'
 import { cx } from '../util'
 
 export interface GlassNavBarProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
@@ -44,6 +45,8 @@ export function GlassNavBar({ title, large = false, edge = true, collapse = true
     }
   }, [active, scroller])
 
+  // Without the collapsing title, the edge follows the scroll on its own.
+  const edges = useScrollEdges(bar, edge && !active)
   const { tracking, scrolled, collapsed } = state
   return (
     <header
@@ -53,6 +56,8 @@ export function GlassNavBar({ title, large = false, edge = true, collapse = true
         'lg-navbar',
         large && 'lg-navbar--large',
         edge && 'lg-edge-top',
+        edges.tracking && 'lg-edge-auto',
+        edges.tracking && edges.top && 'is-under',
         tracking && 'is-tracking',
         scrolled && 'is-scrolled',
         collapsed && 'is-collapsed',

@@ -14,6 +14,7 @@ export { GlassTextField, type GlassTextFieldProps, type GlassTextFieldHandle } f
 export { GlassTabBar, type GlassTabBarProps, type TabItem } from './components/GlassTabBar'
 export { GlassNavBar, type GlassNavBarProps } from './components/GlassNavBar'
 export { GlassToolbar, type GlassToolbarProps } from './components/GlassToolbar'
+export { GlassScrollEdge, type GlassScrollEdgeProps } from './components/GlassScrollEdge'
 export { GlassGroup, type GlassGroupProps } from './components/GlassGroup'
 export { GlassSheet, type GlassSheetProps, type SheetDetent } from './components/GlassSheet'
 export { GlassAlert, type GlassAlertProps, type AlertAction } from './components/GlassAlert'
@@ -29,11 +30,12 @@ export { GlassPageControl, type GlassPageControlProps } from './components/Glass
 export { GlassBadge, type GlassBadgeProps } from './components/GlassBadge'
 export { GlassList, type GlassListProps } from './components/GlassList'
 export { GlassListSection, type GlassListSectionProps } from './components/GlassListSection'
-export { GlassListRow, type GlassListRowProps } from './components/GlassListRow'
+export { GlassListRow, type GlassListRowProps, type SwipeAction } from './components/GlassListRow'
 export { GlassDisclosure, type GlassDisclosureProps } from './components/GlassDisclosure'
 export { GlassConfirmationDialog, type GlassConfirmationDialogProps, type DialogAction } from './components/GlassConfirmationDialog'
 export { GlassContextMenu, type GlassContextMenuProps } from './components/GlassContextMenu'
 export { GlassToast, type GlassToastProps } from './components/GlassToast'
+export { GlassColorPicker, type GlassColorPickerProps } from './components/GlassColorPicker'
 
 export { useGlass, useGlassSettings } from './hooks'
 export {
