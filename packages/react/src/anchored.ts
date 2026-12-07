@@ -1,0 +1,67 @@
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { anchor, type Placement } from '@bitoflab/liquid-glass-core'
+import { useIsoLayoutEffect } from './hooks'
+
+const HIDDEN: CSSProperties = { left: '0px', top: '0px', visibility: 'hidden' }
+
+/**
+ * Keeps a floating panel next to its trigger while `open` is true, and closes
+ * it on Escape or a press outside both.
+ */
+export function useAnchored(
+  open: boolean,
+  close: () => void,
+  trigger: RefObject<HTMLElement | null>,
+  panel: HTMLElement | null,
+  container: HTMLElement | null,
+  placement: Placement,
+  gap = 8,
+) {
+  const [style, setStyle] = useState<CSSProperties>(HIDDEN)
+  const [side, setSide] = useState<'top' | 'bottom'>('bottom')
+  /** Where the trigger's centre is, from the panel's left edge (for an arrow). */
+  const [pointX, setPointX] = useState(0)
+  const latest = useRef({ close, placement, gap, container })
+  latest.current = { close, placement, gap, container }
+
+  const place = () => {
+    const t = trigger.current
+    if (!t || !panel) return
+    const { placement, gap, container } = latest.current
+    const r = anchor(t, container ?? document.body, { width: panel.offsetWidth, height: panel.offsetHeight }, placement, gap)
+    setSide(r.side)
+    setPointX(r.originX)
+    setStyle({ left: `${r.left}px`, top: `${r.top}px`, transformOrigin: `${r.originX}px ${r.originY}px` })
+  }
+
+  // Place it before the first paint, so it never shows in the corner.
+  useIsoLayoutEffect(() => {
+    if (open && panel) place()
+  }, [open, panel])
+
+  useEffect(() => {
+    if (!open || !panel) return
+    const outside = (e: PointerEvent) => {
+      const n = e.target as Node
+      if (panel.contains(n) || trigger.current?.contains(n)) return
+      latest.current.close()
+    }
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      latest.current.close()
+      trigger.current?.querySelector<HTMLElement>('button,[tabindex]')?.focus()
+    }
+    document.addEventListener('pointerdown', outside, true)
+    document.addEventListener('keydown', esc)
+    addEventListener('resize', place)
+    addEventListener('scroll', place, true)
+    return () => {
+      document.removeEventListener('pointerdown', outside, true)
+      document.removeEventListener('keydown', esc)
+      removeEventListener('resize', place)
+      removeEventListener('scroll', place, true)
+    }
+  }, [open, panel])
+
+  return { style, side, pointX }
+}

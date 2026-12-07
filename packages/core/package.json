@@ -1,0 +1,37 @@
+{
+  "name": "@bitoflab/liquid-glass-core",
+  "version": "0.1.0",
+  "description": "Framework-free core of Liquid Glass: the WebGL2 glass engine and the shared styles. Unofficial; not affiliated with Apple.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bitoflab/liquid-glass.git",
+    "directory": "packages/core"
+  },
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./style.css": "./src/styles/glass.css"
+  },
+  "publishConfig": {
+    "main": "./dist/liquid-glass-core.js",
+    "module": "./dist/liquid-glass-core.js",
+    "types": "./dist/types/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/types/index.d.ts",
+        "import": "./dist/liquid-glass-core.js"
+      },
+      "./style.css": "./dist/liquid-glass-core.css"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "vite build && node -e \"require('fs').copyFileSync('src/styles/glass.css','dist/liquid-glass-core.css')\" && tsc -p tsconfig.build.json"
+  }
+}

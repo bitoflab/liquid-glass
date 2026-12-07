@@ -1,0 +1,152 @@
+name: 🐞 Bug report
+description: Report a problem in liquid-glass.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. Before you start:
+
+        - Search the [open and closed issues](https://github.com/bitoflab/liquid-glass/issues?q=is%3Aissue). Your problem can have an answer already.
+        - Ask usage questions in [Discussions](https://github.com/bitoflab/liquid-glass/discussions), not here.
+        - Report security problems privately. See the [security policy](https://github.com/bitoflab/liquid-glass/security/policy).
+
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package
+      description: Select each package that shows the problem.
+      multiple: true
+      options:
+        - "@bitoflab/liquid-glass-vue"
+        - "@bitoflab/liquid-glass-react"
+        - "@bitoflab/liquid-glass-core (plain JavaScript)"
+        - Docs site
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Package version
+      description: The version in your lockfile, or the commit hash if you build from source.
+      placeholder: 0.1.0
+    validations:
+      required: true
+
+  - type: input
+    id: framework-version
+    attributes:
+      label: Vue or React version
+      placeholder: vue 3.5.13 / react 19.1.0
+    validations:
+      required: false
+
+  - type: input
+    id: reproduction
+    attributes:
+      label: Link to a minimal reproduction
+      description: |
+        Give a [StackBlitz](https://stackblitz.com) project or a GitHub repository.
+        Keep only the code that shows the problem. See [how to make a minimal reproduction](https://github.com/bitoflab/liquid-glass/blob/main/.github/CONTRIBUTING.md#make-a-minimal-reproduction).
+        We close issues that have no reproduction.
+      placeholder: https://stackblitz.com/edit/…
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Tell us what to do after we open the reproduction.
+      placeholder: |
+        1. Open the page.
+        2. Drag the slider thumb.
+        3. Release the thumb.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Add a screenshot or a screen recording for a visual problem. Drag the file into this field.
+    validations:
+      required: true
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      description: Open the browser's About page to find the version.
+      placeholder: Safari 26.2 / Chrome 143.0.7499.40 / Firefox 146.0
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Device and operating system
+      placeholder: iPhone 17 Pro, iOS 26.2 / MacBook Air M3, macOS 26.2 / Pixel 9, Android 16
+    validations:
+      required: true
+
+  - type: dropdown
+    id: look
+    attributes:
+      label: Glass look
+      description: The glass uses a WebGL2 lens. Without WebGL2 it uses a CSS fallback. Which look do you see?
+      options:
+        - Lens (the content behind the glass bends)
+        - CSS fallback (blur only, no bending)
+        - I do not know
+    validations:
+      required: true
+
+  - type: textarea
+    id: gpu
+    attributes:
+      label: GPU information
+      description: |
+        Needed for problems with the lens. Paste this line into the browser console, then copy the result here.
+
+        ```js
+        ((c) => { const g = c.getContext('webgl2'); if (!g) return 'No WebGL2'; const d = g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : g.RENDERER) })(document.createElement('canvas'))
+        ```
+      render: text
+    validations:
+      required: false
+
+  - type: textarea
+    id: system
+    attributes:
+      label: System information
+      description: "Optional. The output of `npx envinfo --system --browsers --npmPackages \"@bitoflab/*,vue,react\"`."
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: more
+    attributes:
+      label: More information
+      description: Console errors, a workaround, or the last version that worked.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched the issues and found no report of this problem.
+          required: true
+        - label: The reproduction is minimal and shows the problem.
+          required: true
