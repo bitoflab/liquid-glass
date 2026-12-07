@@ -1,0 +1,38 @@
+name: Release
+
+# Create a GitHub Release for a version tag.
+# - Push a tag such as v0.2.0: the release starts on its own.
+# - For a tag that exists already (for example v0.1.0), run this workflow
+#   from the Actions page and type the tag.
+# The release notes come from .github/release-notes/<tag>.md.
+# Commit that file before you push the tag.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to release, for example v0.1.0'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          notes=".github/release-notes/$TAG.md"
+          if [ ! -f "$notes" ]; then
+            echo "::error::Release notes not found: $notes"
+            exit 1
+          fi
+          # --verify-tag stops the release if the tag does not exist on GitHub.
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$notes"
