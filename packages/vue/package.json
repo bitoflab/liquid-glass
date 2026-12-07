@@ -1,0 +1,38 @@
+{
+  "name": "@bitoflab/liquid-glass-vue",
+  "version": "0.1.0",
+  "description": "Liquid Glass components for Vue 3, modeled on iOS 27. Unofficial; not affiliated with Apple.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bitoflab/liquid-glass.git",
+    "directory": "packages/vue"
+  },
+  "type": "module",
+  "sideEffects": [
+    "*.css",
+    "./src/index.ts"
+  ],
+  "main": "./dist/liquid-glass-vue.js",
+  "module": "./dist/liquid-glass-vue.js",
+  "types": "./dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/liquid-glass-vue.js"
+    },
+    "./style.css": "./dist/liquid-glass-vue.css"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "vite build && node ../../scripts/inject-css.mjs dist/liquid-glass-vue.js liquid-glass-vue.css && vue-tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@bitoflab/liquid-glass-core": "workspace:^"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  }
+}

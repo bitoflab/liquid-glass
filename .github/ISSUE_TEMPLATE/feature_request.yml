@@ -1,0 +1,64 @@
+name: ✨ Feature request
+description: Ask for a new component, a new prop or a change in behavior.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        liquid-glass follows the iOS design. A request that shows the iOS behavior is easier to accept.
+        Search the [issues](https://github.com/bitoflab/liquid-glass/issues?q=is%3Aissue) first. A similar request can exist.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What do you want to do? What stops you now?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the component or the API. A short code sample helps.
+      render: markdown
+    validations:
+      required: true
+
+  - type: textarea
+    id: reference
+    attributes:
+      label: iOS reference
+      description: Add a screenshot or a screen recording of the iOS behavior, and the iOS version. Drag the file into this field.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: packages
+    attributes:
+      label: Packages
+      description: Select each package that needs the change.
+      multiple: true
+      options:
+        - "@bitoflab/liquid-glass-vue"
+        - "@bitoflab/liquid-glass-react"
+        - "@bitoflab/liquid-glass-core (plain JavaScript)"
+        - Docs site
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: Other solutions or workarounds that you tried.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I want to make a pull request for this feature.
+          required: false

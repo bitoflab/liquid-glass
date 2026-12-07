@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@bitoflab/liquid-glass-core": ["./packages/core/src/index.ts"],
+      "@bitoflab/liquid-glass-vue": ["./packages/vue/src/index.ts"]
+    }
+  },
+  "include": ["packages/core/src", "packages/vue/src"]
+}

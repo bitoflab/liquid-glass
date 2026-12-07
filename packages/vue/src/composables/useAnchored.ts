@@ -1,0 +1,66 @@
+import { nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
+import { anchor, type Placement } from '@bitoflab/liquid-glass-core'
+
+/**
+ * Keeps a floating panel next to its trigger while `open` is true, and closes
+ * it on Escape or a press outside both.
+ */
+export function useAnchored(
+  open: Ref<boolean | undefined>,
+  trigger: Ref<HTMLElement | null>,
+  panel: Ref<HTMLElement | null>,
+  container: Ref<HTMLElement | string>,
+  placement: () => Placement,
+  gap = 8,
+) {
+  const style = ref<Record<string, string>>({ left: '0px', top: '0px', visibility: 'hidden' })
+  const side = ref<'top' | 'bottom'>('bottom')
+  /** Where the trigger's centre is, from the panel's left edge (for an arrow). */
+  const pointX = ref(0)
+
+  function place() {
+    const t = trigger.value
+    const p = panel.value
+    if (!t || !p) return
+    const c = typeof container.value === 'string' ? document.body : container.value
+    const r = anchor(t, c, { width: p.offsetWidth, height: p.offsetHeight }, placement(), gap)
+    side.value = r.side
+    pointX.value = r.originX
+    style.value = { left: `${r.left}px`, top: `${r.top}px`, transformOrigin: `${r.originX}px ${r.originY}px` }
+  }
+
+  function outside(e: PointerEvent) {
+    const n = e.target as Node
+    if (panel.value?.contains(n) || trigger.value?.contains(n)) return
+    open.value = false
+  }
+  function esc(e: KeyboardEvent) {
+    if (e.key === 'Escape') {
+      open.value = false
+      trigger.value?.querySelector<HTMLElement>('button,[tabindex]')?.focus()
+    }
+  }
+  function on() {
+    document.addEventListener('pointerdown', outside, true)
+    document.addEventListener('keydown', esc)
+    addEventListener('resize', place)
+    addEventListener('scroll', place, true)
+  }
+  function off() {
+    document.removeEventListener('pointerdown', outside, true)
+    document.removeEventListener('keydown', esc)
+    removeEventListener('resize', place)
+    removeEventListener('scroll', place, true)
+  }
+  watch(open, (v) => {
+    if (v) {
+      style.value = { left: '0px', top: '0px', visibility: 'hidden' }
+      nextTick(() => {
+        place()
+        on()
+      })
+    } else off()
+  })
+  onBeforeUnmount(off)
+  return { style, side, pointX, place }
+}

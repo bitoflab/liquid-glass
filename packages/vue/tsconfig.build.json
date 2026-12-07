@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "outDir": "dist/types",
+    "rootDir": "src",
+    "paths": { "@bitoflab/liquid-glass-core": ["../core/dist/types/index.d.ts"] }
+  },
+  "include": ["src"]
+}
