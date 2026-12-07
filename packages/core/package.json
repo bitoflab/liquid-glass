@@ -1,6 +1,6 @@
 {
   "name": "@bitoflab/liquid-glass-core",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Framework-free core of Liquid Glass: the WebGL2 glass engine and the shared styles. Unofficial; not affiliated with Apple.",
   "license": "MIT",
   "repository": {

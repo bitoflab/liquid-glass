@@ -2420,6 +2420,528 @@
   outline-offset: 2px;
 }
 
+/* ————— Text editor ————— */
+
+/* One line is a capsule: 22px line + 2 × 11px padding = 44px, radius 22px. */
+.lg-editor {
+  display: flex;
+  min-width: 0;
+  border-radius: 22px;
+  cursor: text;
+  transition: box-shadow 0.2s ease;
+}
+.lg-editor.is-focused {
+  box-shadow:
+    var(--lg-shadow),
+    0 0 0 2px color-mix(in srgb, var(--lg-accent) 55%, transparent);
+}
+.lg-editor.is-disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.lg-editor__input {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 11px 16px;
+  background: none;
+  color: var(--lg-text);
+  font: 400 17px/22px var(--lg-font);
+  outline: none;
+  resize: none;
+  appearance: none;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+.lg-editor__input::placeholder {
+  color: var(--lg-text-2);
+}
+
+/* ————— Token field ————— */
+
+.lg-tokenfield {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.lg-tokenfield.is-scopes-below {
+  flex-direction: column-reverse;
+}
+.lg-tokenfield__scopes {
+  display: flex;
+}
+.lg-tokenfield__scopes > * {
+  flex: 1;
+}
+.lg-tokenfield__scroll {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.lg-tokenfield__scroll::-webkit-scrollbar {
+  display: none;
+}
+.lg-tokenfield__input {
+  min-width: 72px;
+}
+.lg-token {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: rgba(60, 60, 67, 0.42);
+  color: #fff;
+  font: 500 17px/1 var(--lg-font);
+  white-space: nowrap;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: background-color 0.15s ease;
+}
+.lg-theme-dark .lg-token {
+  background: rgba(235, 235, 245, 0.24);
+}
+.lg-token.is-selected {
+  background: var(--lg-accent);
+}
+.lg-token__icon {
+  flex: none;
+  font-size: 15px;
+}
+
+/* ————— Section index ————— */
+
+/* Letters on the trailing edge of the box it is in, centred from top to bottom. */
+.lg-index {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 2px;
+  transform: translateY(-50%);
+  font: 600 11px/1 var(--lg-font);
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.lg-index__item {
+  display: block;
+  width: 18px;
+  padding: 1.5px 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--lg-accent);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.lg-index__item:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--lg-accent) 55%, transparent);
+}
+.lg-index__bubble {
+  position: absolute;
+  right: calc(100% + 18px);
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-top: -28px;
+  border-radius: 50%;
+  font: 600 26px/1 var(--lg-font);
+  pointer-events: none;
+}
+
+/* ————— Pull to refresh ————— */
+
+.lg-refresh {
+  position: relative;
+  --lg-pull: 0px;
+  --lg-pull-progress: 0;
+}
+/* The indicator fills the gap above the content. Set --lg-refresh-offset to
+   move it below a bar that covers the top. */
+.lg-refresh__indicator {
+  position: absolute;
+  top: var(--lg-refresh-offset, 0px);
+  left: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  height: var(--lg-pull);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    height 0.5s var(--lg-spring-soft),
+    opacity 0.2s ease;
+}
+.lg-refresh[data-pull] .lg-refresh__indicator {
+  opacity: 1;
+}
+.lg-refresh__content {
+  transition: transform 0.5s var(--lg-spring-soft);
+}
+.lg-refresh[data-pull] .lg-refresh__content {
+  transform: translateY(var(--lg-pull));
+}
+.lg-refresh[data-pull-drag] .lg-refresh__content,
+.lg-refresh[data-pull-drag] .lg-refresh__indicator {
+  transition: none;
+}
+.lg-refresh__spinner {
+  width: 28px;
+  height: 28px;
+}
+/* While you pull, the spokes show one by one. They spin while it refreshes. */
+.lg-refresh:not([data-pull='refreshing']) .lg-refresh__spinner line {
+  animation: none;
+  opacity: clamp(0, calc(var(--lg-pull-progress) * 8 - var(--i)), 1);
+}
+.lg-refresh__status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ————— Edit menu ————— */
+
+.lg-editmenu-source {
+  display: contents;
+}
+.lg-editmenu {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  height: 48px;
+  padding: 0 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.lg-editmenu__item {
+  height: 100%;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--lg-text);
+  font: 400 17px/1 var(--lg-font);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.lg-editmenu__item:active {
+  color: var(--lg-text-2);
+}
+.lg-editmenu__item:disabled {
+  color: var(--lg-text-3);
+  cursor: default;
+}
+.lg-editmenu__divider {
+  flex: none;
+  width: 1px;
+  height: 22px;
+  background: var(--lg-separator);
+}
+.lg-editmenu__page {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--lg-fill);
+  color: var(--lg-text);
+  font-size: 18px;
+  cursor: pointer;
+}
+.lg-editmenu__page:first-child {
+  margin-right: 4px;
+}
+.lg-editmenu__page:last-child {
+  margin-left: 4px;
+}
+
+/* ————— Sidebar ————— */
+
+/* Fills its positioned parent. Only the panel and the scrim take presses. */
+.lg-sidebar-host,
+.lg-surface__chrome > .lg-sidebar-host {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.lg-sidebar-host > * {
+  pointer-events: auto;
+}
+.lg-sidebar {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 8px;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--lg-sidebar-width, 320px), calc(100% - 56px));
+  border-radius: 28px;
+  font-family: var(--lg-font);
+  transition: transform 0.5s var(--lg-spring-soft);
+}
+.lg-sidebar__header {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  min-height: 60px;
+  padding: 8px 8px 4px;
+}
+.lg-sidebar__title {
+  grid-column: 2;
+  min-width: 0;
+  overflow: hidden;
+  font: 600 17px/1.25 var(--lg-font);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lg-sidebar__toggle {
+  grid-column: 3;
+  justify-self: end;
+}
+.lg-sidebar__body {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 10px 16px;
+}
+.lg-sidebar__section + .lg-sidebar__section {
+  margin-top: 14px;
+}
+.lg-sidebar__section-title {
+  margin: 10px 14px 6px;
+  color: var(--lg-text-2);
+  font: 500 15px/1.25 var(--lg-font);
+}
+.lg-sidebar__item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--lg-text);
+  font: 400 17px/1.25 var(--lg-font);
+  text-align: start;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s ease;
+}
+.lg-sidebar__item:active {
+  background: var(--lg-row-press);
+}
+.lg-sidebar__item.is-selected {
+  background: var(--lg-fill);
+}
+.lg-sidebar__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--lg-accent);
+  font-size: 22px;
+}
+.lg-sidebar__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lg-sidebar__badge {
+  flex: none;
+  color: var(--lg-text-2);
+  font-size: 15px;
+}
+.lg-sidebar-enter-from,
+.lg-sidebar-leave-to {
+  transform: translateX(calc(-100% - 16px));
+}
+
+/* ————— Banner ————— */
+
+.lg-banner-layer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: max(8px, env(safe-area-inset-top)) 8px 8px;
+}
+.lg-banner-layer > .lg-banner-live {
+  display: contents;
+  pointer-events: none;
+}
+.lg-banner {
+  width: min(500px, 100%);
+  padding: 14px 16px;
+  border-radius: 28px;
+  font-family: var(--lg-font);
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: transform 0.45s var(--lg-spring);
+}
+.lg-banner:focus-visible {
+  box-shadow:
+    var(--lg-shadow),
+    0 0 0 2px color-mix(in srgb, var(--lg-accent) 55%, transparent);
+}
+.lg-banner__main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lg-banner__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  overflow: hidden;
+  border-radius: 9px;
+  font-size: 22px;
+}
+.lg-banner__icon > img,
+.lg-banner__icon > svg {
+  width: 100%;
+  height: 100%;
+}
+.lg-banner__text {
+  flex: 1;
+  min-width: 0;
+}
+.lg-banner__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.lg-banner__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font: 600 15px/1.3 var(--lg-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lg-banner__time {
+  flex: none;
+  color: var(--lg-text-2);
+  font: 400 13px/1.3 var(--lg-font);
+}
+.lg-banner__subtitle {
+  font: 600 15px/1.3 var(--lg-font);
+}
+.lg-banner__message {
+  display: -webkit-box;
+  overflow: hidden;
+  font: 400 15px/1.3 var(--lg-font);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.lg-banner.is-expanded .lg-banner__message {
+  display: block;
+}
+.lg-banner__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  cursor: default;
+}
+.lg-banner__actions > * {
+  flex: 1;
+}
+.lg-banner-enter-active {
+  transition:
+    opacity 0.2s ease,
+    transform 0.6s var(--lg-spring);
+}
+.lg-banner-leave-active {
+  transition:
+    opacity 0.25s ease,
+    transform 0.35s ease;
+}
+.lg-banner-enter-from,
+.lg-banner-leave-to {
+  opacity: 0;
+  transform: translateY(calc(-100% - 24px));
+}
+
+/* ————— Inspector ————— */
+
+.lg-inspector-host,
+.lg-surface__chrome > .lg-inspector-host {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.lg-inspector-host > * {
+  pointer-events: auto;
+}
+.lg-inspector {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--lg-inspector-width, 320px), 100%);
+  border-radius: 0;
+  font-family: var(--lg-font);
+  transition: transform 0.5s var(--lg-spring-soft);
+}
+.lg-inspector__header {
+  padding: 18px 20px 8px;
+  font: 600 17px/1.25 var(--lg-font);
+}
+.lg-inspector__header--sheet {
+  padding: 0 4px 8px;
+  text-align: center;
+}
+.lg-inspector__body {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 16px 20px;
+}
+.lg-inspector-enter-from,
+.lg-inspector-leave-to {
+  transform: translateX(100%);
+}
+
 /* ————— Transitions ————— */
 
 .lg-fade-enter-active,
@@ -2487,7 +3009,13 @@
   .lg-disclosure__body,
   .lg-disclosure__chevron,
   .lg-ctx-source,
-  .lg-toast-enter-active {
+  .lg-toast-enter-active,
+  .lg-refresh__content,
+  .lg-refresh__indicator,
+  .lg-sidebar,
+  .lg-banner,
+  .lg-banner-enter-active,
+  .lg-inspector {
     transition-duration: 0.01ms !important;
   }
   .lg-spinner line {

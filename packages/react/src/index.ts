@@ -36,6 +36,14 @@ export { GlassConfirmationDialog, type GlassConfirmationDialogProps, type Dialog
 export { GlassContextMenu, type GlassContextMenuProps } from './components/GlassContextMenu'
 export { GlassToast, type GlassToastProps } from './components/GlassToast'
 export { GlassColorPicker, type GlassColorPickerProps } from './components/GlassColorPicker'
+export { GlassTextEditor, type GlassTextEditorProps, type GlassTextEditorHandle } from './components/GlassTextEditor'
+export { GlassTokenField, type GlassTokenFieldProps, type GlassTokenFieldHandle, type SearchToken } from './components/GlassTokenField'
+export { GlassSectionIndex, type GlassSectionIndexProps } from './components/GlassSectionIndex'
+export { GlassPullToRefresh, type GlassPullToRefreshProps, type GlassPullToRefreshHandle } from './components/GlassPullToRefresh'
+export { GlassEditMenu, type GlassEditMenuProps, type EditMenuItem } from './components/GlassEditMenu'
+export { GlassSidebar, type GlassSidebarProps, type SidebarItem, type SidebarSection } from './components/GlassSidebar'
+export { GlassBanner, type GlassBannerProps } from './components/GlassBanner'
+export { GlassInspector, type GlassInspectorProps } from './components/GlassInspector'
 
 export { useGlass, useGlassSettings } from './hooks'
 export {

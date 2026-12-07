@@ -117,3 +117,23 @@ export function useGlassSettings(): [GlassSettings, (patch: Partial<GlassSetting
   useSyncExternalStore(onGlassSettings, () => `${glassSettings.frost}|${glassSettings.lightAngle}`, () => '')
   return [glassSettings, setGlassSettings]
 }
+
+/**
+ * True while the element is narrower than `width` px, as a compact size
+ * class. Returns a ref callback for the element and the flag.
+ */
+export function useNarrow(width: number): [RefCallback<HTMLElement>, boolean] {
+  const [narrow, setNarrow] = useState(false)
+  const latest = useRef(width)
+  latest.current = width
+  const [el, setEl] = useState<HTMLElement | null>(null)
+  useIsoLayoutEffect(() => {
+    if (!el) return
+    const measure = () => setNarrow(el.clientWidth < latest.current)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [el, width])
+  return [setEl, narrow]
+}

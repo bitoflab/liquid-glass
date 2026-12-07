@@ -25,6 +25,7 @@ export const ICONS = {
   arrowRight: line('M5 12h14', 'm13 6 6 6-6 6'),
   xmark: line('M6 6l12 12', 'M18 6 6 18'),
   eyedropper: line('m14.5 5.5 4 4', 'M16.5 3.5a2.1 2.1 0 0 1 3 3l-2 2-3-3 2-2Z', 'm14.5 7.5-9 9-1.5 3.5 3.5-1.5 9-9'),
+  sidebar: line('M5 4.5h14A1.5 1.5 0 0 1 20.5 6v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5Z', 'M9.5 4.5v15', 'M6 8h1', 'M6 11h1'),
 } satisfies Record<string, IconData>
 
 /** SVG attributes for an icon, in DOM spelling. */

@@ -12,8 +12,8 @@ Where WebGL2 is not available, every component keeps a CSS look (`backdrop-filte
 
 | Package | For | Contents |
 | --- | --- | --- |
-| [`@bitoflab/liquid-glass-vue`](packages/vue) | Vue 3.5+ | 36 components, `useGlass`, `glassSettings` |
-| [`@bitoflab/liquid-glass-react`](packages/react) | React 19+ | The same 36 components, `useGlass`, `useGlassSettings` |
+| [`@bitoflab/liquid-glass-vue`](packages/vue) | Vue 3.5+ | 44 components, `useGlass`, `glassSettings` |
+| [`@bitoflab/liquid-glass-react`](packages/react) | React 19+ | The same 44 components, `useGlass`, `useGlassSettings` |
 | [`@bitoflab/liquid-glass-core`](packages/core) | Plain JavaScript | The glass engine and the shared styles. The Vue and React packages use it. |
 
 ## Components
@@ -23,11 +23,11 @@ The Vue and React packages have the same components, with the same names. The pr
 | Family | Components |
 | --- | --- |
 | Foundation | `GlassSurface`, `GlassPanel`, `GlassGroup` |
-| Controls | `GlassButton`, `GlassButtonGroup`, `GlassToggle`, `GlassCheckbox`, `GlassSlider`, `GlassSlideToConfirm`, `GlassSegmented`, `GlassSearchField`, `GlassTextField`, `GlassStepper`, `GlassSelect`, `GlassColorPicker` |
-| Bars | `GlassTabBar`, `GlassNavBar`, `GlassToolbar`, `GlassScrollEdge` |
-| Overlays | `GlassSheet`, `GlassAlert`, `GlassPopover`, `GlassMenu`, `GlassConfirmationDialog`, `GlassContextMenu`, `GlassToast` |
+| Controls | `GlassButton`, `GlassButtonGroup`, `GlassToggle`, `GlassCheckbox`, `GlassSlider`, `GlassSlideToConfirm`, `GlassSegmented`, `GlassSearchField`, `GlassTokenField`, `GlassTextField`, `GlassTextEditor`, `GlassStepper`, `GlassSelect`, `GlassColorPicker` |
+| Bars | `GlassTabBar`, `GlassNavBar`, `GlassToolbar`, `GlassScrollEdge`, `GlassSidebar`, `GlassInspector` |
+| Overlays | `GlassSheet`, `GlassAlert`, `GlassPopover`, `GlassMenu`, `GlassConfirmationDialog`, `GlassContextMenu`, `GlassEditMenu`, `GlassToast`, `GlassBanner` |
 | Values | `GlassPicker`, `GlassDatePicker`, `GlassProgress`, `GlassGauge`, `GlassPageControl`, `GlassBadge` |
-| Lists | `GlassList`, `GlassListSection`, `GlassListRow`, `GlassDisclosure` |
+| Lists | `GlassList`, `GlassListSection`, `GlassListRow`, `GlassDisclosure`, `GlassSectionIndex`, `GlassPullToRefresh` |
 
 ## Usage
 
@@ -83,7 +83,7 @@ The React props follow the Vue props. These rules convert one to the other:
 | Vue | React |
 | --- | --- |
 | `v-model` | `value` and `onChange`, or `defaultValue` alone |
-| `v-model:open`, `v-model:detent` | `open` and `onOpenChange`, `detent` and `onDetentChange`, or `defaultOpen` / `defaultDetent` alone |
+| `v-model:open`, `v-model:detent` and other named models (`tokens`, `scope`, `selection`) | `open` and `onOpenChange`, `detent` and `onDetentChange`, and so on, or `defaultOpen` / `defaultDetent` alone |
 | A named slot, such as `#chrome` or `#trigger` | A prop with the same name, such as `chrome` or `trigger` |
 | An event, such as `@select` | A callback prop, such as `onSelect` |
 | A scoped slot, such as `#trigger="{ open, toggle }"` | A prop or `children` that takes a function |
@@ -95,6 +95,14 @@ These props and events have a different name in React:
 - `GlassListRow`: the `action` event is `onAction`.
 - `GlassColorPicker`: the `update:swatches` event is `onSwatchesChange`.
 - `GlassTextField`: the `autocomplete` prop is `autoComplete`.
+- `GlassTextEditor`: the `maxlength` prop is `maxLength`.
+
+### Notes on some components
+
+- `GlassPullToRefresh`: give it a function that returns a promise (Vue: `@refresh="load"`, React: `onRefresh={load}`). The indicator spins until the promise settles. Only touch input pulls.
+- `GlassSidebar` and `GlassInspector` fill their positioned parent, such as the `chrome` slot of a `GlassSurface`. When the parent is narrower than `collapseWidth` (700 px), the sidebar covers the content and the inspector becomes a sheet.
+- `GlassSectionIndex` sits on the trailing edge of its positioned parent. Scroll the list to the section in its `select` event.
+- `GlassEditMenu` opens on a text selection in its content. A selection inside a text field does not open it: use `trigger="contextmenu"` or `trigger="manual"` there. On iOS Safari the system edit menu can also show.
 
 ### Plain JavaScript
 
