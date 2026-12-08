@@ -9,6 +9,15 @@
 // texture (see snapshot.ts) whenever it changes. Scrolling needs no new
 // raster: the engine samples the texture at the scroll offset.
 //
+// Live elements do not go into the raster. A `<video data-glass-live>` in the
+// content paints each new frame into the raster at its place, and the engine
+// uploads the result again. An `<img>` or `<canvas>` with `data-glass-live`
+// paints the same way when it moves or changes: when one of its attributes
+// changes (a `style` transform, for example), during its CSS transitions and
+// animations, and on `refreshLive(el)`. Each paint starts from a clean copy of
+// the raster, so a moved element leaves no old pixels. The pixels must be
+// same-origin or CORS: otherwise the surface keeps the CSS look.
+//
 // Without WebGL2, or when the browser refuses to rasterize the DOM, nothing is
 // drawn and the elements keep their CSS look (backdrop-filter).
 
@@ -99,12 +108,24 @@ export class Surface {
   texH = 0
   version = 0
   failed = false
+  /** The last raster. Live elements paint into it. */
+  private base: HTMLCanvasElement | null = null
+  /** A copy of the raster without live elements, while the content has some. */
+  private pristine: HTMLCanvasElement | null = null
+  private live = new Map<LiveElement, object>()
+  private livePending = false
   private timer = 0
   private busy = false
   private again = false
   private mo: MutationObserver
   private ro: ResizeObserver
   private onLoad = () => this.invalidate()
+  /** A CSS transition or animation in the content ended: the raster may show a middle frame of it. */
+  private onMotionEnd = (e: Event) => {
+    const t = e.target instanceof Element ? e.target : null
+    if (t && (this.ignored(t) || this.live.has(t as LiveElement))) return
+    this.invalidate()
+  }
   private onScroll = (e: Event) => {
     if (e.target !== this.content && !this.ignored(e.target instanceof Element ? e.target : null)) this.invalidate()
   }
@@ -128,16 +149,26 @@ export class Surface {
     surfaceOfFrame.set(frame, this)
     frame.setAttribute('data-glass-surface', '')
     this.mo = new MutationObserver((records) => {
+      let repaint = false
       for (const r of records) {
         const t = r.target instanceof Element ? r.target : r.target.parentElement
-        if (t && !this.ignored(t)) return this.invalidate()
+        if (!t || this.ignored(t)) continue
+        // A live element that moves or changes: paint it again, no new raster.
+        if (r.type === 'attributes' && r.attributeName !== 'data-glass-live' && r.attributeName !== 'src' && this.live.has(t as LiveElement)) {
+          repaint = true
+          continue
+        }
+        return this.invalidate()
       }
+      if (repaint) this.queueLive()
     })
     this.mo.observe(content, { subtree: true, childList: true, attributes: true, characterData: true })
     this.ro = new ResizeObserver(() => this.invalidate())
     this.ro.observe(content)
     content.addEventListener('load', this.onLoad, true)
     content.addEventListener('scroll', this.onScroll, true)
+    content.addEventListener('transitionend', this.onMotionEnd, true)
+    content.addEventListener('animationend', this.onMotionEnd, true)
     document.fonts?.ready.then(() => this.invalidate())
     document.fonts?.addEventListener('loadingdone', this.onLoad)
     this.invalidate(0)
@@ -181,8 +212,18 @@ export class Surface {
       this.texScale = raster.scale
       this.texW = raster.canvas.width
       this.texH = raster.canvas.height
+      this.base = raster.canvas
+      this.pristine = null
+      if (this.content.querySelector('[data-glass-live]')) {
+        const copy = document.createElement('canvas')
+        copy.width = raster.canvas.width
+        copy.height = raster.canvas.height
+        copy.getContext('2d')?.drawImage(raster.canvas, 0, 0)
+        this.pristine = copy
+      }
       this.version++
       wake(200)
+      this.watchLive()
     } catch (err) {
       this.failed = true
       this.frame.setAttribute('data-glass-fallback', '')
@@ -197,6 +238,139 @@ export class Surface {
     }
   }
 
+  /**
+   * Follows each live element in the content. A video paints each new frame.
+   * An image or a canvas paints while a CSS transition or animation runs on it.
+   * An element stops when it loses the attribute. The attribute change re-reads
+   * the content, and the element starts again when it gets the attribute back.
+   */
+  private watchLive() {
+    for (const el of this.content.querySelectorAll<LiveElement>('video[data-glass-live], img[data-glass-live], canvas[data-glass-live]')) {
+      if (this.live.has(el) || this.ignored(el)) continue
+      const loop = {}
+      this.live.set(el, loop)
+      const alive = () => this.live.get(el) === loop && el.isConnected && el.hasAttribute('data-glass-live')
+      if (!(el instanceof HTMLVideoElement)) {
+        if (!motionHooked.has(el)) {
+          motionHooked.add(el)
+          let running = 0
+          const frame = () => {
+            const s = surfaceFor(el)
+            if (!running || !s) return
+            s.queueLive()
+            requestAnimationFrame(frame)
+          }
+          const start = (e: Event) => {
+            if (e.target !== el) return
+            if (!running++) frame()
+          }
+          const stop = (e: Event) => {
+            if (e.target !== el) return
+            running = Math.max(0, running - 1)
+            surfaceFor(el)?.queueLive()
+          }
+          el.addEventListener('transitionrun', start)
+          el.addEventListener('animationstart', start)
+          for (const t of ['transitionend', 'transitioncancel', 'animationend', 'animationcancel']) el.addEventListener(t, stop)
+        }
+        continue
+      }
+      const v = el
+      if (!seekHooked.has(v)) {
+        seekHooked.add(v)
+        v.addEventListener('seeked', () => surfaceFor(v)?.queueLive())
+      }
+      // Without requestVideoFrameCallback: each animation frame while the video plays.
+      const rvfc = typeof v.requestVideoFrameCallback === 'function'
+      const tick = () => {
+        if (!alive()) return void (this.live.get(v) === loop && this.live.delete(v))
+        if (rvfc || !v.paused) this.queueLive()
+        if (rvfc) v.requestVideoFrameCallback(tick)
+        else requestAnimationFrame(tick)
+      }
+      tick()
+    }
+    this.queueLive()
+  }
+
+  /** One texture upload per frame, however many videos changed. */
+  queueLive() {
+    if (this.livePending) return
+    this.livePending = true
+    requestAnimationFrame(() => {
+      this.livePending = false
+      this.paintLive()
+    })
+  }
+
+  private paintLive() {
+    const g = glState
+    const base = this.base
+    if (!g || !base || !this.texture || this.failed) return
+    const ctx = base.getContext('2d')
+    if (!ctx) return
+    // Start from the raster without live elements: a moved element leaves no old pixels.
+    if (this.pristine) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.clearRect(0, 0, base.width, base.height)
+      ctx.drawImage(this.pristine, 0, 0)
+    }
+    const cr = this.content.getBoundingClientRect()
+    const k = this.texScale
+    let painted = !!this.pristine
+    for (const el of [...this.live.keys()]) {
+      if (!el.isConnected || !el.hasAttribute('data-glass-live')) {
+        if (!(el instanceof HTMLVideoElement)) this.live.delete(el)
+        continue
+      }
+      const size = liveSize(el)
+      if (!size) continue
+      if (!readable(el)) {
+        // Cross-origin pixels without CORS: the glass cannot read them. CSS glass can.
+        this.live.clear()
+        this.failed = true
+        this.frame.setAttribute('data-glass-fallback', '')
+        for (const i of instances) if (i.surface === this) i.unready()
+        return
+      }
+      const cs = getComputedStyle(el)
+      if (cs.visibility === 'hidden' || cs.display === 'none') continue
+      const r = el.getBoundingClientRect()
+      if (!r.width || !r.height) continue
+      const x = r.left - cr.left - this.content.clientLeft + this.content.scrollLeft
+      const y = r.top - cr.top - this.content.clientTop + this.content.scrollTop
+      // object-fit: the picture's box within the element box (centred).
+      const fit = cs.objectFit
+      const ar = size.w / size.h
+      let fw = r.width, fh = r.height
+      if (fit === 'contain' || fit === 'cover' || (fit === 'scale-down' && (size.w > r.width || size.h > r.height))) {
+        const wide = r.width / r.height > ar
+        if ((fit !== 'cover') === wide) fw = fh * ar
+        else fh = fw / ar
+      } else if (fit === 'none' || fit === 'scale-down') {
+        fw = size.w
+        fh = size.h
+      }
+      ctx.save()
+      ctx.setTransform(k, 0, 0, k, 0, 0)
+      ctx.globalAlpha = Number(cs.opacity) || 0
+      ctx.beginPath()
+      ctx.rect(x, y, r.width, r.height)
+      ctx.clip()
+      ctx.drawImage(el, x + (r.width - fw) / 2, y + (r.height - fh) / 2, fw, fh)
+      painted = true
+      ctx.restore()
+    }
+    if (!painted) return
+    const { gl: c } = g
+    c.activeTexture(c.TEXTURE0)
+    c.bindTexture(c.TEXTURE_2D, this.texture)
+    c.texSubImage2D(c.TEXTURE_2D, 0, 0, 0, c.RGBA, c.UNSIGNED_BYTE, base)
+    c.generateMipmap(c.TEXTURE_2D)
+    this.version++
+    wake(100)
+  }
+
   dropTexture() {
     this.texture = null
     this.invalidate(0)
@@ -204,16 +378,63 @@ export class Surface {
 
   destroy() {
     clearTimeout(this.timer)
+    this.live.clear()
     this.mo.disconnect()
     this.ro.disconnect()
     this.content.removeEventListener('load', this.onLoad, true)
     this.content.removeEventListener('scroll', this.onScroll, true)
+    this.content.removeEventListener('transitionend', this.onMotionEnd, true)
+    this.content.removeEventListener('animationend', this.onMotionEnd, true)
     document.fonts?.removeEventListener('loadingdone', this.onLoad)
     const g = glState
     if (g && this.texture) g.gl.deleteTexture(this.texture)
     surfaces.delete(this)
     surfaceOfFrame.delete(this.frame)
   }
+}
+
+type LiveElement = HTMLVideoElement | HTMLImageElement | HTMLCanvasElement
+
+const seekHooked = new WeakSet<HTMLVideoElement>()
+const motionHooked = new WeakSet<Element>()
+
+/** The picture size of a live element, or null when it has no picture yet. */
+function liveSize(el: LiveElement): { w: number; h: number } | null {
+  if (el instanceof HTMLVideoElement) return el.readyState >= 2 && el.videoWidth ? { w: el.videoWidth, h: el.videoHeight } : null
+  if (el instanceof HTMLImageElement) return el.complete && el.naturalWidth ? { w: el.naturalWidth, h: el.naturalHeight } : null
+  return el.width && el.height ? { w: el.width, h: el.height } : null
+}
+
+/**
+ * True when the page may read the pixels of `el` (same origin, or CORS).
+ * Checked once per source; a canvas is checked each time, because it can change.
+ */
+const readableSrc = new Map<string, boolean>()
+function readable(el: LiveElement) {
+  const src = el instanceof HTMLCanvasElement ? '' : el.currentSrc
+  let ok = src ? readableSrc.get(src) : undefined
+  if (ok === undefined) {
+    const probe = document.createElement('canvas').getContext('2d')!
+    probe.canvas.width = probe.canvas.height = 1
+    probe.drawImage(el, 0, 0, 1, 1)
+    try {
+      probe.getImageData(0, 0, 1, 1)
+      ok = true
+    } catch {
+      ok = false
+    }
+    if (src) readableSrc.set(src, ok)
+  }
+  return ok
+}
+
+/**
+ * Paints a live element (`data-glass-live` on an `img`, `canvas` or `video`) into
+ * its surface again. Call it after you draw into a live canvas, or after you move
+ * a live element without a change to its own attributes.
+ */
+export function refreshLive(el: Element) {
+  surfaceFor(el)?.queueLive()
 }
 
 export function surfaceFor(el: Element): Surface | null {
@@ -265,6 +486,7 @@ class Instance {
   visible = true
   private pad = ''
   private io: IntersectionObserver
+  private ro: ResizeObserver
 
   constructor(
     readonly host: HTMLElement,
@@ -278,6 +500,9 @@ class Instance {
       if (this.visible) wake(100)
     })
     this.io.observe(host)
+    // A change of size with no input (a label set by a timer) must redraw too.
+    this.ro = new ResizeObserver(() => wake(300))
+    this.ro.observe(host)
     this.connect()
   }
 
@@ -353,8 +578,9 @@ class Instance {
       }
     }
     const cr = s.content.getBoundingClientRect()
-    const ox = rect.left - cr.left - s.content.clientLeft + s.content.scrollLeft
-    const oy = rect.top - cr.top - s.content.clientTop + s.content.scrollTop
+    // A lens offset shows the backdrop at another place, such as a loupe that shows the text under the pointer.
+    const ox = rect.left - cr.left - s.content.clientLeft + s.content.scrollLeft + (o.lens?.x ?? 0)
+    const oy = rect.top - cr.top - s.content.clientTop + s.content.scrollTop + (o.lens?.y ?? 0)
     const nested = !!this.outer
     const look = resolveLook(o, s.theme, frost, nested)
     const outer = this.outer ? resolveLook(this.outer.options(), s.theme, frost) : null
@@ -462,12 +688,16 @@ class Instance {
 
   /** Back to the CSS look: for this glass and, in a group, its members. */
   unready() {
+    // The CSS look shows again: drop the last frame, and draw anew when ready.
+    if (this.canvas) this.ctx?.clearRect(0, 0, this.canvas.width, this.canvas.height)
+    this.key = ''
     this.host.removeAttribute('data-glass-ready')
     if (this.group) for (const m of this.host.querySelectorAll('[data-glass-member][data-glass-ready]')) m.removeAttribute('data-glass-ready')
   }
 
   destroy() {
     this.io.disconnect()
+    this.ro.disconnect()
     this.canvas?.remove()
     this.unready()
     this.host.removeAttribute('data-glass')

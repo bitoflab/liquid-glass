@@ -95,7 +95,10 @@ function cloneTree(src: Node, job: Job, isRoot = false): Node | null {
   }
 
   let out: HTMLElement
-  if (tag === 'IMG') {
+  if (el.hasAttribute('data-glass-live')) {
+    // A live element paints itself into the raster (see the engine): keep only its box.
+    out = document.createElement('div')
+  } else if (tag === 'IMG') {
     const img = el as HTMLImageElement
     out = document.createElement('img')
     const src = img.currentSrc || img.src
@@ -179,32 +182,59 @@ function colourBehind(el: HTMLElement): string {
  * Rejects when the browser will not let a page read the pixels back.
  */
 export async function rasterize(root: HTMLElement, maxSide: number, maxScale: number, paintBehind?: HTMLElement): Promise<Raster> {
-  const width = Math.max(1, Math.ceil(Math.max(root.scrollWidth, root.clientWidth)))
-  const height = Math.max(1, Math.ceil(Math.max(root.scrollHeight, root.clientHeight)))
-  const scale = Math.max(0.25, Math.min(maxScale, maxSide / width, maxSide / height))
+  const contentW = Math.max(1, Math.ceil(Math.max(root.scrollWidth, root.clientWidth)))
+  const contentH = Math.max(1, Math.ceil(Math.max(root.scrollHeight, root.clientHeight)))
+  // The raster can be larger than the content: see the background of the element behind.
+  let width = contentW
+  let height = contentH
 
   const job: Job = { pending: [] }
   const clone = cloneTree(root, job, true) as HTMLElement | null
   if (!clone) throw new Error('nothing to draw')
   // The root: drawn at its full content size, from its own top-left corner.
   const cs = getComputedStyle(root)
-  clone.style.cssText += `;margin:0;position:relative;left:0;top:0;right:auto;bottom:auto;transform:none;translate:none;scale:none;rotate:none;width:${width}px;height:${height}px;overflow:visible;border-color:transparent;`
+  clone.style.cssText += `;margin:0;position:relative;left:0;top:0;right:auto;bottom:auto;transform:none;translate:none;scale:none;rotate:none;width:${contentW}px;height:${contentH}px;overflow:visible;border-color:transparent;`
   if (cs.borderTopWidth !== '0px') clone.style.borderWidth = '0'
   // The root has no paint of its own: use the background of the element behind it.
+  let backdrop: HTMLElement | null = null
   if (paintBehind && cs.backgroundImage === 'none' && /rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor)) {
     const behind = getComputedStyle(paintBehind)
-    inlineUrls(`background-color:${behind.backgroundColor};background-image:${behind.backgroundImage};background-size:${behind.backgroundSize};background-position:${behind.backgroundPosition};background-repeat:${behind.backgroundRepeat};`, job, (css) => (clone.style.cssText += ';' + css))
+    const paint = `background-color:${behind.backgroundColor};background-image:${behind.backgroundImage};background-size:${behind.backgroundSize};background-position:${behind.backgroundPosition};background-repeat:${behind.backgroundRepeat};`
+    const fr = paintBehind.getBoundingClientRect()
+    const rr = root.getBoundingClientRect()
+    const fw = paintBehind.clientWidth
+    const fh = paintBehind.clientHeight
+    // Where the root sits in the padding box of the element behind.
+    const dx = rr.left - fr.left - paintBehind.clientLeft
+    const dy = rr.top - fr.top - paintBehind.clientTop
+    if (contentW <= fw - dx + 1 && contentH <= fh - dy + 1) {
+      // The content fits in the element behind: draw its background on a box of
+      // its own size and place, so that `cover`, `center` and the like give the
+      // same picture as on the page. The raster covers the whole box.
+      width = Math.max(contentW, Math.ceil(fw - dx))
+      height = Math.max(contentH, Math.ceil(fh - dy))
+      const layer = document.createElement('div')
+      layer.style.cssText = `position:absolute;left:${-dx}px;top:${-dy}px;width:${fw}px;height:${fh}px;`
+      inlineUrls(paint, job, (css) => (layer.style.cssText += ';' + css))
+      backdrop = layer
+    } else {
+      // Content that scrolls past the element behind: paint the background on the content.
+      inlineUrls(paint, job, (css) => (clone.style.cssText += ';' + css))
+    }
   }
+  const scale = Math.max(0.25, Math.min(maxScale, maxSide / width, maxSide / height))
   const [fonts] = await Promise.all([fontFaceCss().catch(() => ''), ...job.pending])
 
   const wrap = document.createElement('div')
   wrap.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml')
-  wrap.setAttribute('style', `width:${width}px;height:${height}px;overflow:hidden;`)
+  wrap.setAttribute('style', `position:relative;width:${width}px;height:${height}px;overflow:hidden;`)
   if (fonts) {
     const style = document.createElement('style')
     style.textContent = fonts
     wrap.appendChild(style)
   }
+  // The backdrop comes first: the content, also positioned, paints over it.
+  if (backdrop) wrap.appendChild(backdrop)
   wrap.appendChild(clone)
   const html = new XMLSerializer().serializeToString(wrap)
   const svg =

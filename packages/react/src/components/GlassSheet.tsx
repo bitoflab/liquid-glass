@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
-import { capture, holdPageScroll, scrimDim } from '@bitoflab/liquid-glass-core'
-import { useControllable, useGlass, useMergeRefs } from '../hooks'
+import { capture, focusOverlay, holdPageScroll, scrimDim } from '@bitoflab/liquid-glass-core'
+import { useControllable, useGlass, useIsoLayoutEffect, useMergeRefs } from '../hooks'
 import { Layer } from '../layer'
 import { usePresence } from '../transition'
 import { cx } from '../util'
@@ -49,22 +49,28 @@ export function GlassSheet({
   const sheetRefs = useMergeRefs<HTMLElement>(glass, sheet.ref)
 
   const [dy, setDy] = useState(0)
-  const drag = useRef({ active: false, startY: 0, dy: 0 })
+  const drag = useRef({ pressed: false, active: false, startY: 0, dy: 0 })
   function down(e: PointerEvent<HTMLDivElement>) {
     if (e.button !== 0) return
-    capture(e)
-    drag.current = { active: true, startY: e.clientY, dy: 0 }
+    drag.current = { pressed: true, active: false, startY: e.clientY, dy: 0 }
   }
   function move(e: PointerEvent<HTMLDivElement>) {
     const d = drag.current
-    if (!d.active) return
+    if (!d.pressed) return
     const delta = e.clientY - d.startY
+    if (!d.active) {
+      // A press becomes a drag only after a few px: a press on a header button stays a click.
+      if (Math.abs(delta) < 6) return
+      capture(e)
+      d.active = true
+    }
     // Pulling up past the top detent resists.
     d.dy = delta < 0 && (size === 'large' || !detents.includes('large')) ? delta / 4 : delta
     setDy(d.dy)
   }
   function up() {
     const d = drag.current
+    d.pressed = false
     if (!d.active) return
     d.active = false
     setDy(0)
@@ -87,12 +93,30 @@ export function GlassSheet({
   // While open, a drag on the sheet or the dimmed page does not scroll the page behind.
   useEffect(() => (isOpen ? holdPageScroll(() => [scrim.ref.current, sheet.ref.current]) : undefined), [isOpen])
 
+  // Open: the focus goes into the sheet (an `autoFocus` or `data-autofocus` control, else the sheet).
+  // Close: it goes back to the control that had it.
+  const back = useRef<HTMLElement | null>(null)
+  useIsoLayoutEffect(() => {
+    if (isOpen) {
+      back.current = document.activeElement as HTMLElement | null
+      if (sheet.ref.current) focusOverlay(sheet.ref.current)
+      return
+    }
+    const b = back.current
+    back.current = null
+    const a = document.activeElement
+    // The sheet stays during its leave transition: the focus can still be in it.
+    if (b?.isConnected && (!a || a === document.body || sheet.ref.current?.contains(a))) b.focus({ preventScroll: true })
+    // Only when the sheet opens or closes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen])
+
   const style: CSSProperties | undefined = dy ? { transform: `translateY(${dy}px)`, transition: 'none' } : undefined
   return (
     <Layer>
       {scrim.mounted && <div ref={scrim.ref} className={cx('lg-scrim', scrim.className)} onClick={() => dismissible && setOpen(false)} />}
       {sheet.mounted && (
-        <section ref={sheetRefs} className={cx('lg-glass lg-sheet', `lg-sheet--${size}`, sheet.className, className)} style={style} role="dialog" aria-modal="true" aria-label={label}>
+        <section ref={sheetRefs} className={cx('lg-glass lg-sheet', `lg-sheet--${size}`, sheet.className, className)} style={style} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>
           <div className="lg-sheet__handle" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
             <span className="lg-sheet__grabber" />
             {header}

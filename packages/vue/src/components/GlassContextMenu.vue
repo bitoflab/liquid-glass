@@ -1,16 +1,24 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { scrimDim, useGlass } from '../composables/useGlass'
 import { useSurface } from '../composables/context'
 import { useAnchored } from '../composables/useAnchored'
-import { wake } from '@bitoflab/liquid-glass-core'
+import { REACTION_LABELS, anchor, reactionItems, wake, type ReactionItem, type ReactionLabels } from '@bitoflab/liquid-glass-core'
 import type { MenuItem } from './GlassMenu.vue'
+import ReactionBar from './ReactionBar.vue'
+
+defineOptions({ inheritAttrs: false })
 
 /**
  * The iOS context menu. Wrap any content in it. A long press (touch) or a
  * right-click opens a glass menu next to the content. The page dims, and the
  * content stays bright and lifts a little. A press anywhere else closes it.
  * The Menu key and Shift+F10 open it from the keyboard.
+ * Attributes such as `class` go to the content wrapper.
+ *
+ * With `reactions`, a Tapback bar shows over the content and the menu under
+ * it, as Messages does for a message. `v-model:reaction` holds the chosen
+ * reaction; a press on a reaction fires `react` and closes the menu.
  */
 const props = withDefaults(
   defineProps<{
@@ -21,11 +29,23 @@ const props = withDefaults(
     /** How long a touch must be held, in ms. */
     longPress?: number
     as?: string
+    /** Shows a Tapback bar over the content: true for the six Tapback reactions, or your own emoji. */
+    reactions?: boolean | (string | ReactionItem)[]
+    /** Shows a button for more emoji at the end of the bar. It fires `more-reactions`. */
+    moreReactions?: boolean
+    reactionLabels?: Partial<ReactionLabels>
   }>(),
-  { disabled: false, longPress: 500, as: 'div' },
+  { disabled: false, longPress: 500, as: 'div', reactions: false, moreReactions: false },
 )
 const open = defineModel<boolean>('open', { default: false })
-const emit = defineEmits<{ select: [item: MenuItem] }>()
+const emit = defineEmits<{
+  select: [item: MenuItem]
+  /** A reaction was chosen (its value), or taken away (null). */
+  react: [value: string | null]
+  'more-reactions': []
+}>()
+/** The chosen reaction, or null. */
+const reaction = defineModel<string | null>('reaction', { default: null })
 
 const { overlay, inSurface } = useSurface()
 const source = ref<HTMLElement | null>(null)
@@ -33,7 +53,20 @@ const menu = ref<HTMLElement | null>(null)
 const scrim = ref<HTMLElement | null>(null)
 // The backdrop raster has no scrim: pass its colour, so the menu shows the dimmed page.
 useGlass(menu, () => ({ material: 'thick', dim: scrimDim(scrim.value) }))
-const { style } = useAnchored(open, source, menu, overlay, () => 'auto', 14)
+const hasReactions = computed(() => props.reactions !== false)
+const reactionList = computed(() => reactionItems(Array.isArray(props.reactions) ? props.reactions : null))
+const reactionText = computed<ReactionLabels>(() => ({ ...REACTION_LABELS, ...props.reactionLabels }))
+const bar = ref<InstanceType<typeof ReactionBar> | null>(null)
+// With reactions, the bar goes over the content and the menu under it.
+const { style } = useAnchored(
+  open,
+  source,
+  menu,
+  overlay,
+  () => (hasReactions.value ? 'bottom' : 'auto'),
+  14,
+  () => [bar.value?.el],
+)
 
 const LIFT = 1.04
 const pressing = ref(false)
@@ -47,8 +80,44 @@ function show() {
 }
 watch(open, (v) => {
   wake(900)
-  if (v) nextTick(cutHole)
+  if (v) nextTick(() => {
+    cutHole()
+    placeBar()
+  })
 })
+
+// ————— Reactions —————
+
+const barStyle = ref<Record<string, string>>({ visibility: 'hidden' })
+/** Puts the reaction bar over the lifted content, at its leading edge, inside the layer. */
+function placeBar() {
+  const s = source.value
+  const b = bar.value?.el
+  const layer = b?.parentElement?.parentElement
+  if (!s || !b || !layer) return
+  const l = layer.getBoundingClientRect()
+  const r = anchor(s, layer, { width: b.offsetWidth, height: b.offsetHeight }, 'top', 10 + (s.offsetHeight * (LIFT - 1)) / 2)
+  const sr = s.getBoundingClientRect()
+  const left = Math.min(Math.max(sr.left - l.left, 8), l.width - b.offsetWidth - 8)
+  barStyle.value = { left: `${left}px`, top: `${r.top}px`, transformOrigin: `${Math.min(24, b.offsetWidth / 2)}px 100%` }
+}
+let reactTimer = 0
+function react(value: string) {
+  const next = reaction.value === value ? null : value
+  reaction.value = next
+  emit('react', next)
+  // The chosen emoji pops, then the menu closes.
+  clearTimeout(reactTimer)
+  reactTimer = window.setTimeout(() => {
+    open.value = false
+    source.value?.querySelector<HTMLElement>('button,a[href],[tabindex]')?.focus()
+  }, 250)
+}
+function askMoreReactions() {
+  emit('more-reactions')
+  open.value = false
+}
+onBeforeUnmount(() => clearTimeout(reactTimer))
 
 /** A clip path for the scrim with a hole where the lifted content is. */
 function cutHole() {
@@ -166,6 +235,7 @@ function key(e: KeyboardEvent) {
   <component
     :is="as"
     ref="source"
+    v-bind="$attrs"
     class="lg-ctx-source"
     :class="{ 'is-pressing': pressing, 'is-lifted': open }"
     @pointerdown="down"
@@ -185,6 +255,20 @@ function key(e: KeyboardEvent) {
       </Transition>
       <Transition name="lg-fade">
         <div v-if="open" class="lg-ctx-catcher" aria-hidden="true" @pointerdown="open = false" @wheel.prevent @touchmove.prevent @contextmenu.prevent="open = false" />
+      </Transition>
+      <Transition name="lg-grow">
+        <div v-if="open && hasReactions" class="lg-ctx-reactions" :style="barStyle">
+          <ReactionBar
+            ref="bar"
+            :items="reactionList"
+            :selected="reaction"
+            :labels="reactionText"
+            :more="moreReactions"
+            :dim="scrimDim(scrim)"
+            @select="react"
+            @more="askMoreReactions"
+          />
+        </div>
       </Transition>
       <Transition name="lg-grow" @after-enter="focusFirst">
         <div v-if="open" ref="menu" class="lg-glass lg-menu lg-menu--leading" :style="style" role="menu" :aria-label="label" @keydown="key">

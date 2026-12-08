@@ -19,6 +19,11 @@ export interface SwipeOptions {
   fullSwipe: () => boolean
   /** Called on a full swipe, with the side. */
   onFull: (side: SwipeSide) => void
+  /**
+   * The class of the button panes, without the dot. The panes are
+   * `<class>--leading` and `<class>--trailing`. Default: `lg-listrow__actions`.
+   */
+  actions?: string
 }
 
 export interface SwipeController {
@@ -34,11 +39,12 @@ const SLOP = 8
 
 /**
  * Makes `row` swipeable. `slide` is the part that moves. The buttons are in
- * `.lg-listrow__actions--leading` and `.lg-listrow__actions--trailing`, direct
- * children of `row`.
+ * `.lg-listrow__actions--leading` and `.lg-listrow__actions--trailing` (see
+ * `options.actions`), direct children of `row`.
  */
 export function attachSwipe(row: HTMLElement, slide: HTMLElement, options: SwipeOptions): SwipeController {
-  const pane = (side: SwipeSide) => row.querySelector<HTMLElement>(`:scope > .lg-listrow__actions--${side}`)
+  const panes = options.actions ?? 'lg-listrow__actions'
+  const pane = (side: SwipeSide) => row.querySelector<HTMLElement>(`:scope > .${panes}--${side}`)
   // In right-to-left text the leading side is on the right.
   const rtl = () => getComputedStyle(row).direction === 'rtl'
   /** The side that a positive offset (content moved right) shows. */
@@ -83,7 +89,7 @@ export function attachSwipe(row: HTMLElement, slide: HTMLElement, options: Swipe
   function onOutside(e: PointerEvent) {
     if (row.contains(e.target as Node)) {
       // A press on the content closes the row; the click after it does nothing.
-      if (!(e.target as Element).closest('.lg-listrow__actions')) {
+      if (!(e.target as Element).closest(`.${panes}`)) {
         closingPress = true
         api.close()
       }
@@ -133,7 +139,7 @@ export function attachSwipe(row: HTMLElement, slide: HTMLElement, options: Swipe
   }
 
   function down(e: PointerEvent) {
-    if (e.button !== 0 || (e.target as Element).closest('.lg-listrow__actions')) return
+    if (e.button !== 0 || (e.target as Element).closest(`.${panes}`)) return
     mode = 'pending'
     startX = e.clientX
     startY = e.clientY
@@ -212,7 +218,7 @@ export function attachSwipe(row: HTMLElement, slide: HTMLElement, options: Swipe
   }
   // Arrow keys open the buttons on that side; Escape closes them.
   function key(e: KeyboardEvent) {
-    if ((e.target as Element).closest('.lg-listrow__actions')) {
+    if ((e.target as Element).closest(`.${panes}`)) {
       if (e.key === 'Escape') {
         api.close()
         slide.querySelector<HTMLElement>('a,button,[tabindex]')?.focus()

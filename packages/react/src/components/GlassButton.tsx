@@ -106,7 +106,7 @@ export function GlassButton({
       type={href ? undefined : type}
       disabled={href ? undefined : disabled}
       aria-disabled={disabled || undefined}
-      aria-label={label}
+      aria-label={label ?? rest['aria-label']}
       onPointerDown={chain(rest.onPointerDown, handlers.onPointerDown)}
       onPointerUp={chain(rest.onPointerUp, handlers.onPointerUp)}
       onPointerCancel={chain(rest.onPointerCancel, handlers.onPointerCancel)}

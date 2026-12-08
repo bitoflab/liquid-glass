@@ -113,7 +113,7 @@ defineExpose({ focus: () => input.value?.focus() })
           @keydown="key"
         />
       </div>
-      <button v-if="model || items.length" type="button" class="lg-search__clear" aria-label="Clear" @click="clear"><IconClear /></button>
+      <button v-if="(model || items.length) && !disabled" type="button" class="lg-search__clear" aria-label="Clear" @click="clear"><IconClear /></button>
     </form>
   </div>
 </template>

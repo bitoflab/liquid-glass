@@ -26,3 +26,15 @@ export const MERGE_KEY: InjectionKey<boolean> = Symbol('glass-merge')
 
 /** Set by GlassButtonGroup: its buttons draw no glass of their own (one capsule holds them all). */
 export const GROUP_KEY: InjectionKey<boolean> = Symbol('glass-group')
+
+/** Set by GlassList: true while the list is in edit mode. */
+export const LIST_EDIT_KEY: InjectionKey<Ref<boolean>> = Symbol('glass-list-edit')
+
+/** Set by GlassWidgetStack: its widgets are pages, with no glass of their own. */
+export const WIDGET_STACK_KEY: InjectionKey<boolean> = Symbol('glass-widget-stack')
+
+/**
+ * Where a GlassAppIcon is: `dock` hides its name; `mini` draws only a small
+ * copy of the picture, inside a closed GlassFolder.
+ */
+export const APP_ICON_KEY: InjectionKey<'dock' | 'mini' | null> = Symbol('glass-app-icon')

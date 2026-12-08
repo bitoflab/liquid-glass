@@ -1,6 +1,6 @@
 import { useRef, useState, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type PointerEvent, type Ref } from 'react'
 import { capture } from '@bitoflab/liquid-glass-core'
-import { useControllable, useGlass } from '../hooks'
+import { useControllable, useGlass, useMergeRefs } from '../hooks'
 import { cx } from '../util'
 
 export interface GlassSliderProps extends Omit<HTMLAttributes<HTMLDivElement>, 'defaultValue' | 'onChange'> {
@@ -18,9 +18,10 @@ export interface GlassSliderProps extends Omit<HTMLAttributes<HTMLDivElement>, '
 }
 
 /** The iOS slider. The knob becomes a glass lens while it is held. */
-export function GlassSlider({ value, defaultValue = 0, onChange, min = 0, max = 1, step = 0, disabled = false, label, tint, className, style, ...rest }: GlassSliderProps) {
+export function GlassSlider({ value, defaultValue = 0, onChange, min = 0, max = 1, step = 0, disabled = false, label, tint, className, style, ref, ...rest }: GlassSliderProps) {
   const [current, set] = useControllable(value, defaultValue, onChange)
   const root = useRef<HTMLDivElement | null>(null)
+  const rootRefs = useMergeRefs<HTMLDivElement>(root, ref)
   const thumb = useGlass({ material: 'clear', magnify: 1.15, refraction: 9, bezel: 9 })
   const [active, setActive] = useState(false)
   const held = useRef(false)
@@ -57,7 +58,7 @@ export function GlassSlider({ value, defaultValue = 0, onChange, min = 0, max = 
   return (
     <div
       {...rest}
-      ref={root}
+      ref={rootRefs}
       className={cx('lg-slider', active && 'is-active', disabled && 'is-disabled', className)}
       role="slider"
       tabIndex={disabled ? -1 : 0}

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useAttrs, watch, type Component } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, useAttrs, watch, type Component } from 'vue'
 import { attachSwipe, type SwipeController, type SwipeSide } from '@bitoflab/liquid-glass-core'
-import { IconChevronRight } from '../icons'
+import { IconChevronRight, IconMinus, IconReorder, IconTrash } from '../icons'
+import { LIST_EDIT_KEY } from '../composables/context'
 
 /** A button that a swipe on a GlassListRow shows. */
 export interface SwipeAction {
@@ -25,6 +26,10 @@ export interface SwipeAction {
  * is the outermost one. With `fullSwipe`, a long swipe fires it. Arrow keys
  * open the actions from the keyboard. A chosen action comes in the `action` event.
  *
+ * Edit mode (GlassList `editing`): a `deletable` row shows a delete control.
+ * A press on it shows the Delete button, which fires `delete`. A `movable`
+ * row shows a reorder handle; the GlassListSection fires `move`.
+ *
  * Slots: default (label), `icon`, `subtitle`, `value`, `trailing`.
  */
 const props = withDefaults(
@@ -47,13 +52,31 @@ const props = withDefaults(
     trailingActions?: SwipeAction[]
     /** A long swipe fires the outermost action. */
     fullSwipe?: boolean
+    /** In edit mode, shows a delete control. */
+    deletable?: boolean
+    /** In edit mode, shows a reorder handle. */
+    movable?: boolean
+    /** The text of the Delete button. */
+    deleteLabel?: string
+    /** The accessible name of the reorder handle. */
+    moveLabel?: string
   }>(),
-  { chevron: undefined, disabled: false, fullSwipe: true },
+  { chevron: undefined, disabled: false, fullSwipe: true, deletable: false, movable: false, deleteLabel: 'Delete', moveLabel: 'Reorder' },
 )
-const emit = defineEmits<{ action: [action: SwipeAction, side: SwipeSide] }>()
+const emit = defineEmits<{
+  action: [action: SwipeAction, side: SwipeSide]
+  /** The Delete button of edit mode was pressed. Remove the row from your data. */
+  delete: []
+}>()
 
 const attrs = useAttrs()
-const swipe = computed(() => !props.disabled && !!(props.leadingActions?.length || props.trailingActions?.length))
+const editing = inject(LIST_EDIT_KEY, ref(false))
+const editDelete = computed(() => editing.value && props.deletable && !props.disabled)
+// In edit mode the swipe shows only the Delete button.
+const deleteAction = computed<SwipeAction>(() => ({ label: props.deleteLabel, icon: IconTrash, role: 'destructive' }))
+const leading = computed(() => (editing.value ? [] : (props.leadingActions ?? [])))
+const trailing = computed(() => (editing.value ? (editDelete.value ? [deleteAction.value] : []) : (props.trailingActions ?? [])))
+const swipe = computed(() => !props.disabled && !!(leading.value.length || trailing.value.length))
 const clickable = computed(() => !!props.href || 'onClick' in attrs)
 const tag = computed(() => (props.href ? 'a' : clickable.value ? 'button' : 'div'))
 const showChevron = computed(() => props.chevron ?? clickable.value)
@@ -66,7 +89,7 @@ const mainAttrs = computed(() => {
 
 const row = ref<HTMLElement | null>(null)
 const slide = ref<HTMLElement | null>(null)
-const actions = (side: SwipeSide) => (side === 'leading' ? props.leadingActions : props.trailingActions) ?? []
+const actions = (side: SwipeSide) => (side === 'leading' ? leading.value : trailing.value)
 let controller: SwipeController | null = null
 watch(
   [row, slide, swipe],
@@ -75,7 +98,7 @@ watch(
     controller = null
     if (!r || !s || !on) return
     controller = attachSwipe(r, s, {
-      fullSwipe: () => props.fullSwipe,
+      fullSwipe: () => props.fullSwipe && !editing.value,
       onFull: (side) => {
         const first = actions(side).find((a) => !a.disabled)
         if (first) emit('action', first, side)
@@ -87,15 +110,31 @@ watch(
 onBeforeUnmount(() => controller?.destroy())
 function choose(action: SwipeAction, side: SwipeSide) {
   controller?.close()
-  emit('action', action, side)
+  if (action === deleteAction.value) emit('delete')
+  else emit('action', action, side)
 }
+// The delete control shows the Delete button, or hides it.
+function toggleDelete() {
+  if (row.value?.dataset.swipe === 'trailing') controller?.close()
+  else controller?.open('trailing')
+}
+const name = computed(() => props.label ?? row.value?.querySelector('.lg-listrow__label')?.textContent ?? '')
 </script>
 
 <template>
   <div
     ref="row"
     class="lg-listrow"
-    :class="{ 'has-icon': $slots.icon, 'is-clickable': clickable, 'is-disabled': disabled, 'has-trailing': $slots.trailing, 'has-swipe': swipe }"
+    :class="{
+      'has-icon': $slots.icon,
+      'is-clickable': clickable,
+      'is-disabled': disabled,
+      'has-trailing': $slots.trailing,
+      'has-swipe': swipe,
+      'is-editing': editing,
+      'has-delete': deletable,
+      'has-handle': movable,
+    }"
     role="listitem"
   >
     <template v-if="swipe">
@@ -122,6 +161,16 @@ function choose(action: SwipeAction, side: SwipeSide) {
       </div>
     </template>
     <div ref="slide" class="lg-listrow__slide">
+      <button
+        v-if="deletable"
+        type="button"
+        class="lg-listrow__edit"
+        :inert="!editDelete"
+        :aria-label="`${deleteLabel} ${name}`.trim()"
+        @click.stop="toggleDelete"
+      >
+        <span class="lg-listrow__minus"><IconMinus /></span>
+      </button>
       <component :is="tag" class="lg-listrow__main" v-bind="mainAttrs">
         <span v-if="$slots.icon" class="lg-listrow__icon" :style="{ '--lg-tint': tint }" aria-hidden="true"><slot name="icon" /></span>
         <span class="lg-listrow__text">
@@ -133,6 +182,9 @@ function choose(action: SwipeAction, side: SwipeSide) {
         <IconChevronRight v-if="showChevron" class="lg-listrow__chevron" />
       </component>
       <span v-if="$slots.trailing" class="lg-listrow__trailing"><slot name="trailing" /></span>
+      <button v-if="movable" type="button" class="lg-listrow__handle" @click.stop :inert="!editing" :aria-label="`${moveLabel} ${name}`.trim()">
+        <IconReorder />
+      </button>
     </div>
   </div>
 </template>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type PointerEvent, type Ref } from 'react'
 import { capture } from '@bitoflab/liquid-glass-core'
-import { useControllable, useGlass, useIsoLayoutEffect } from '../hooks'
+import { useControllable, useGlass, useIsoLayoutEffect, useMergeRefs } from '../hooks'
 import { cx } from '../util'
 
 export type SegmentedOption = string | { label: string; value: string | number }
@@ -16,10 +16,11 @@ export interface GlassSegmentedProps extends Omit<HTMLAttributes<HTMLDivElement>
 }
 
 /** The iOS segmented control. The selection is a glass lens you can drag. */
-export function GlassSegmented({ options, value, defaultValue, onChange, disabled = false, label, className, ...rest }: GlassSegmentedProps) {
+export function GlassSegmented({ options, value, defaultValue, onChange, disabled = false, label, className, ref, ...rest }: GlassSegmentedProps) {
   const items = options.map((o) => (typeof o === 'string' ? { label: o, value: o } : o))
   const [current, set] = useControllable<string | number | undefined>(value, defaultValue, onChange as (v: string | number | undefined) => void)
   const root = useRef<HTMLDivElement | null>(null)
+  const rootRefs = useMergeRefs<HTMLDivElement>(root, ref)
   const buttons = useRef<(HTMLButtonElement | null)[]>([])
   const indicator = useGlass({ material: 'clear', magnify: 1.1, refraction: 10, bezel: 10 })
 
@@ -99,7 +100,7 @@ export function GlassSegmented({ options, value, defaultValue, onChange, disable
   return (
     <div
       {...rest}
-      ref={root}
+      ref={rootRefs}
       className={cx('lg-segmented', active && 'is-active', disabled && 'is-disabled', className)}
       role="radiogroup"
       aria-label={label}

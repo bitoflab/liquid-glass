@@ -34,6 +34,6 @@ defineExpose({ focus: () => input.value?.focus() })
       @focus="focused = true"
       @blur="focused = false"
     />
-    <button v-if="model" type="button" class="lg-search__clear" aria-label="Clear" @click="clear"><IconClear /></button>
+    <button v-if="model && !disabled" type="button" class="lg-search__clear" aria-label="Clear" @click="clear"><IconClear /></button>
   </form>
 </template>

@@ -1,6 +1,7 @@
-import { useEffect, useRef, type ComponentType, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useRef, type ComponentType, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { attachSwipe, type SwipeController, type SwipeSide } from '@bitoflab/liquid-glass-core'
-import { IconChevronRight } from '../icons'
+import { ListEditContext } from '../context'
+import { IconChevronRight, IconMinus, IconReorder, IconTrash } from '../icons'
 import { cx } from '../util'
 
 /** A button that a swipe on a GlassListRow shows. */
@@ -40,6 +41,16 @@ export interface GlassListRowProps {
   fullSwipe?: boolean
   /** A swipe action was chosen. */
   onAction?: (action: SwipeAction, side: SwipeSide) => void
+  /** In edit mode, shows a delete control. */
+  deletable?: boolean
+  /** In edit mode, shows a reorder handle. */
+  movable?: boolean
+  /** The text of the Delete button. */
+  deleteLabel?: string
+  /** The accessible name of the reorder handle. */
+  moveLabel?: string
+  /** The Delete button of edit mode was pressed. Remove the row from your data. */
+  onDelete?: () => void
   className?: string
   children?: ReactNode
 }
@@ -55,6 +66,10 @@ const shows = (n: ReactNode) => n != null && n !== false
  * right shows `leadingActions` (as SwiftUI `swipeActions`). The first action
  * is the outermost one. With `fullSwipe`, a long swipe fires it. Arrow keys
  * open the actions from the keyboard.
+ *
+ * Edit mode (GlassList `editing`): a `deletable` row shows a delete control.
+ * A press on it shows the Delete button, which calls `onDelete`. A `movable`
+ * row shows a reorder handle; the GlassListSection calls `onMove`.
  */
 export function GlassListRow({
   label,
@@ -73,17 +88,28 @@ export function GlassListRow({
   trailingActions,
   fullSwipe = true,
   onAction,
+  deletable = false,
+  movable = false,
+  deleteLabel = 'Delete',
+  moveLabel = 'Reorder',
+  onDelete,
   className,
   children,
 }: GlassListRowProps) {
   const clickable = !!href || !!onClick
-  const swipe = !disabled && !!(leadingActions?.length || trailingActions?.length)
+  const editing = useContext(ListEditContext)
+  const editDelete = editing && deletable && !disabled
+  // In edit mode the swipe shows only the Delete button.
+  const deleteAction = useMemo<SwipeAction>(() => ({ label: deleteLabel, icon: IconTrash, role: 'destructive' }), [deleteLabel])
+  const leading = editing ? [] : (leadingActions ?? [])
+  const trailingList = editing ? (editDelete ? [deleteAction] : []) : (trailingActions ?? [])
+  const swipe = !disabled && !!(leading.length || trailingList.length)
   const row = useRef<HTMLDivElement | null>(null)
   const slide = useRef<HTMLDivElement | null>(null)
   const controller = useRef<SwipeController | null>(null)
-  const latest = useRef({ leadingActions, trailingActions, fullSwipe, onAction })
-  latest.current = { leadingActions, trailingActions, fullSwipe, onAction }
-  const actions = (side: SwipeSide) => (side === 'leading' ? latest.current.leadingActions : latest.current.trailingActions) ?? []
+  const latest = useRef({ leading, trailingList, fullSwipe: fullSwipe && !editing, onAction })
+  latest.current = { leading, trailingList, fullSwipe: fullSwipe && !editing, onAction }
+  const actions = (side: SwipeSide) => (side === 'leading' ? latest.current.leading : latest.current.trailingList)
 
   useEffect(() => {
     if (!swipe || !row.current || !slide.current) return
@@ -104,8 +130,15 @@ export function GlassListRow({
   function choose(e: MouseEvent, action: SwipeAction, side: SwipeSide) {
     e.stopPropagation()
     controller.current?.close()
-    onAction?.(action, side)
+    if (action === deleteAction) onDelete?.()
+    else onAction?.(action, side)
   }
+  // The delete control shows the Delete button, or hides it.
+  function toggleDelete() {
+    if (row.current?.dataset.swipe === 'trailing') controller.current?.close()
+    else controller.current?.open('trailing')
+  }
+  const name = typeof (children ?? label) === 'string' ? (children ?? label) : ''
   const showChevron = chevron ?? clickable
   const hasIcon = shows(icon)
   const hasTrailing = shows(trailing)
@@ -155,7 +188,18 @@ export function GlassListRow({
   return (
     <div
       ref={row}
-      className={cx('lg-listrow', hasIcon && 'has-icon', clickable && 'is-clickable', disabled && 'is-disabled', hasTrailing && 'has-trailing', swipe && 'has-swipe', className)}
+      className={cx(
+        'lg-listrow',
+        hasIcon && 'has-icon',
+        clickable && 'is-clickable',
+        disabled && 'is-disabled',
+        hasTrailing && 'has-trailing',
+        swipe && 'has-swipe',
+        editing && 'is-editing',
+        deletable && 'has-delete',
+        movable && 'has-handle',
+        className,
+      )}
       role="listitem"
     >
       {swipe &&
@@ -182,8 +226,20 @@ export function GlassListRow({
             </div>
           ))}
       <div ref={slide} className="lg-listrow__slide">
+        {deletable && (
+          <button type="button" className="lg-listrow__edit" inert={!editDelete} aria-label={`${deleteLabel} ${name}`.trim()} onClick={toggleDelete}>
+            <span className="lg-listrow__minus">
+              <IconMinus />
+            </span>
+          </button>
+        )}
         {main}
         {hasTrailing && <span className="lg-listrow__trailing">{trailing}</span>}
+        {movable && (
+          <button type="button" className="lg-listrow__handle" inert={!editing} aria-label={`${moveLabel} ${name}`.trim()}>
+            <IconReorder />
+          </button>
+        )}
       </div>
     </div>
   )

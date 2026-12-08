@@ -72,3 +72,64 @@ export function scrimDim(el: HTMLElement | null | undefined): string | null {
   const a = (m.length > 3 ? Number(m[3]) : 1) * Number(cs.opacity)
   return a > 0.002 ? `rgba(${m[0]}, ${m[1]}, ${m[2]}, ${a.toFixed(3)})` : null
 }
+
+/**
+ * Arrow keys in a menu: Up and Down go from row to row, and a row of choices
+ * (`.lg-menu__choices`) counts as one row; Left and Right go along that row.
+ * Returns true when it moved the focus (then prevent the default).
+ */
+export function menuKeyNav(panel: HTMLElement, key: string): boolean {
+  const down = key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0
+  const side = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0
+  if (!down && !side) return false
+  const enabled = [...panel.querySelectorAll<HTMLElement>('.lg-menu__item, .lg-menu__choice')].filter((r) => !r.hasAttribute('disabled'))
+  if (!enabled.length) return false
+  const at = document.activeElement as HTMLElement
+  const group = (r: HTMLElement) => r.closest('.lg-menu__choices') ?? r
+  if (side) {
+    const mates = enabled.filter((r) => group(r) === group(at) && group(at) !== at)
+    const i = mates.indexOf(at)
+    if (i >= 0) mates[(i + side + mates.length) % mates.length].focus()
+    return true
+  }
+  const groups = [...new Set(enabled.map(group))]
+  const g = groups[(groups.indexOf(group(at)) + down + groups.length) % groups.length]
+  const pick = enabled.filter((r) => group(r) === g)
+  ;(pick.find((r) => r.getAttribute('aria-checked') === 'true') ?? pick[0])?.focus()
+  return true
+}
+
+/**
+ * True when a key press is for `root`, a modal layer such as an image viewer or a cover:
+ * focus is nowhere, or in `root` and not in a dialog, menu or list box inside it.
+ * A dialog or a menu opened over the layer keeps its own keys (Escape closes only it).
+ */
+export function keysFor(root: Element | null | undefined): boolean {
+  const a = document.activeElement
+  if (!a || a === document.body) return true
+  if (!root?.contains(a)) return false
+  return a.closest('[aria-modal="true"], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]') === root
+}
+
+/**
+ * Focuses an overlay when it opens. A focus that is already inside the overlay
+ * stays. Otherwise the first `[autofocus]` or `[data-autofocus]` element in it
+ * takes the focus, or else the overlay itself.
+ */
+export function focusOverlay(el: HTMLElement): void {
+  const a = document.activeElement
+  if (a && a !== el && el.contains(a)) return
+  const want = el.querySelector<HTMLElement>('[autofocus], [data-autofocus]')
+  ;(want ?? el).focus({ preventScroll: true })
+}
+
+const FOCUSABLE = 'button, a[href], input, select, textarea, [tabindex]'
+
+/**
+ * Gives the focus back to the control that opened a menu or a popover: `el`
+ * when it takes the focus, else the first control in it.
+ */
+export function focusBack(el: HTMLElement | null | undefined): void {
+  const t = el?.matches(FOCUSABLE) ? el : el?.querySelector<HTMLElement>(FOCUSABLE)
+  t?.focus({ preventScroll: true })
+}

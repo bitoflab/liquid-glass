@@ -17,7 +17,7 @@ export { GlassToolbar, type GlassToolbarProps } from './components/GlassToolbar'
 export { GlassScrollEdge, type GlassScrollEdgeProps } from './components/GlassScrollEdge'
 export { GlassGroup, type GlassGroupProps } from './components/GlassGroup'
 export { GlassSheet, type GlassSheetProps, type SheetDetent } from './components/GlassSheet'
-export { GlassAlert, type GlassAlertProps, type AlertAction } from './components/GlassAlert'
+export { GlassAlert, type GlassAlertProps, type AlertAction, type AlertField } from './components/GlassAlert'
 export { GlassPopover, type GlassPopoverProps } from './components/GlassPopover'
 export { GlassMenu, type GlassMenuProps, type MenuItem } from './components/GlassMenu'
 export { GlassStepper, type GlassStepperProps } from './components/GlassStepper'
@@ -44,17 +44,58 @@ export { GlassEditMenu, type GlassEditMenuProps, type EditMenuItem } from './com
 export { GlassSidebar, type GlassSidebarProps, type SidebarItem, type SidebarSection } from './components/GlassSidebar'
 export { GlassBanner, type GlassBannerProps } from './components/GlassBanner'
 export { GlassInspector, type GlassInspectorProps } from './components/GlassInspector'
+export { GlassTip, type GlassTipProps, type TipAction } from './components/GlassTip'
+export { GlassFindBar, type GlassFindBarProps, type GlassFindBarHandle, type FindReplaceEvent } from './components/GlassFindBar'
+export { GlassCalendar, type GlassCalendarProps } from './components/GlassCalendar'
+export { GlassTimerPicker, type GlassTimerPickerProps } from './components/GlassTimerPicker'
+export { GlassCarousel, type GlassCarouselProps } from './components/GlassCarousel'
+export { GlassShareSheet, type GlassShareSheetProps, type ShareTarget } from './components/GlassShareSheet'
+export { GlassMediaControls, type GlassMediaControlsProps, type GlassMediaControlsHandle } from './components/GlassMediaControls'
+export { GlassKeyboardBar, type GlassKeyboardBarProps } from './components/GlassKeyboardBar'
+export { GlassMapControls, type GlassMapControlsProps } from './components/GlassMapControls'
+export { GlassControlButton, type GlassControlButtonProps } from './components/GlassControlButton'
+export { GlassControlSlider, type GlassControlSliderProps } from './components/GlassControlSlider'
+export { GlassPasscode, type GlassPasscodeHandle, type GlassPasscodeProps } from './components/GlassPasscode'
+export { GlassComposer, type GlassComposerHandle, type GlassComposerProps } from './components/GlassComposer'
+export { GlassNotificationStack, type GlassNotificationStackProps } from './components/GlassNotificationStack'
+export { GlassWidget, GlassWidgetStack, type GlassWidgetProps, type GlassWidgetStackProps } from './components/GlassWidget'
+export { GlassAppIcon, GlassDock, type GlassAppIconProps, type GlassDockProps } from './components/GlassAppIcon'
+export { GlassFolder, type GlassFolderProps } from './components/GlassFolder'
+export { GlassHud, type GlassHudHandle, type GlassHudProps } from './components/GlassHud'
+export { GlassReactionPicker, type GlassReactionPickerProps } from './components/GlassReactionPicker'
+export { GlassLoupe, type GlassLoupeProps } from './components/GlassLoupe'
+export { GlassLiveActivity, type GlassLiveActivityProps } from './components/GlassLiveActivity'
+export { GlassAddressBar, type GlassAddressBarProps } from './components/GlassAddressBar'
+export { GlassFilterBar, type FilterItem, type GlassFilterBarProps } from './components/GlassFilterBar'
+export { GlassScrollIndicator, type GlassScrollIndicatorProps } from './components/GlassScrollIndicator'
+export { GlassRangeSlider, type GlassRangeSliderProps } from './components/GlassRangeSlider'
+export { GlassDownloadButton, type GlassDownloadButtonProps } from './components/GlassDownloadButton'
+export { GlassFloatingButton, type GlassFloatingButtonProps } from './components/GlassFloatingButton'
+export { GlassSearchButton, type GlassSearchButtonProps } from './components/GlassSearchButton'
+export { GlassSpotlight, type GlassSpotlightProps, type SpotlightItem } from './components/GlassSpotlight'
+export { GlassWelcomeSheet, type GlassWelcomeSheetProps, type WelcomeFeature } from './components/GlassWelcomeSheet'
+export { GlassSearchSuggestions, type GlassSearchSuggestionsProps, type SearchSuggestion } from './components/GlassSearchSuggestions'
+export { GlassImageViewer, type GlassImageViewerProps, type GlassImageViewerHandle } from './components/GlassImageViewer'
+export type { GlassNotification, MapControlLabels, MapTracking, NotificationLabels, PasscodeLabels, ReactionItem, ReactionLabels, AddressLabels, DownloadLabels, DownloadState } from '@bitoflab/liquid-glass-core'
+export { GlassFullScreenCover, type GlassFullScreenCoverProps } from './components/GlassFullScreenCover'
+export { GlassContentUnavailable, type GlassContentUnavailableProps } from './components/GlassContentUnavailable'
+export { GlassLinkPreview, type GlassLinkPreviewProps } from './components/GlassLinkPreview'
 
 export { useGlass, useGlassSettings } from './hooks'
 export {
   attachGlass,
+  findInText,
   glassSettings,
   glassSupported,
+  replaceInText,
   scrimDim,
   setGlassSettings,
+  type FindOptions,
   type GlassHandle,
   type GlassMaterial,
   type GlassOptions,
   type GlassSettings,
   type GlassTheme,
 } from '@bitoflab/liquid-glass-core'
+// Icons: `Icon` + the PascalCase ICONS key (chevronUpDown → IconChevronUpDown).
+export * from './icons'

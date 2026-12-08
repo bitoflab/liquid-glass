@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
-import { anchor, type Placement } from '@bitoflab/liquid-glass-core'
+import { anchor, focusBack, type Placement } from '@bitoflab/liquid-glass-core'
 import { useIsoLayoutEffect } from './hooks'
 
 const HIDDEN: CSSProperties = { left: '0px', top: '0px', visibility: 'hidden' }
 
 /**
  * Keeps a floating panel next to its trigger while `open` is true, and closes
- * it on Escape or a press outside both.
+ * it on Escape or a press outside both. A press in an element of `keep` also
+ * keeps it open.
  */
 export function useAnchored(
   open: boolean,
@@ -16,13 +17,14 @@ export function useAnchored(
   container: HTMLElement | null,
   placement: Placement,
   gap = 8,
+  keep: () => (Element | null | undefined)[] = () => [],
 ) {
   const [style, setStyle] = useState<CSSProperties>(HIDDEN)
   const [side, setSide] = useState<'top' | 'bottom'>('bottom')
   /** Where the trigger's centre is, from the panel's left edge (for an arrow). */
   const [pointX, setPointX] = useState(0)
-  const latest = useRef({ close, placement, gap, container })
-  latest.current = { close, placement, gap, container }
+  const latest = useRef({ close, placement, gap, container, keep })
+  latest.current = { close, placement, gap, container, keep }
 
   const place = () => {
     const t = trigger.current
@@ -43,13 +45,13 @@ export function useAnchored(
     if (!open || !panel) return
     const outside = (e: PointerEvent) => {
       const n = e.target as Node
-      if (panel.contains(n) || trigger.current?.contains(n)) return
+      if (panel.contains(n) || trigger.current?.contains(n) || latest.current.keep().some((k) => k?.contains(n))) return
       latest.current.close()
     }
     const esc = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       latest.current.close()
-      trigger.current?.querySelector<HTMLElement>('button,[tabindex]')?.focus()
+      focusBack(trigger.current)
     }
     document.addEventListener('pointerdown', outside, true)
     document.addEventListener('keydown', esc)

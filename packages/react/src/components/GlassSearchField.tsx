@@ -52,7 +52,7 @@ export function GlassSearchField({ value, defaultValue = '', onChange, onSubmit,
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
       />
-      {text && (
+      {text && !disabled && (
         <button
           type="button"
           className="lg-search__clear"

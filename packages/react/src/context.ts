@@ -27,3 +27,15 @@ export const MergeContext = createContext(false)
 
 /** Set by GlassButtonGroup: its buttons draw no glass of their own (one capsule holds them all). */
 export const ButtonGroupContext = createContext(false)
+
+/** Set by GlassList: true while the list is in edit mode. */
+export const ListEditContext = createContext(false)
+
+/** Set by GlassWidgetStack: its widgets are pages, with no glass of their own. */
+export const WidgetStackContext = createContext(false)
+
+/**
+ * Where a GlassAppIcon is: `dock` hides its name; `mini` draws only a small
+ * copy of the picture, inside a closed GlassFolder.
+ */
+export const AppIconContext = createContext<'dock' | 'mini' | null>(null)

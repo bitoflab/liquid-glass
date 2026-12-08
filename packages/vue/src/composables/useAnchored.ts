@@ -1,9 +1,10 @@
 import { nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
-import { anchor, type Placement } from '@bitoflab/liquid-glass-core'
+import { anchor, focusBack, type Placement } from '@bitoflab/liquid-glass-core'
 
 /**
  * Keeps a floating panel next to its trigger while `open` is true, and closes
- * it on Escape or a press outside both.
+ * it on Escape or a press outside both. A press in an element of `keep` also
+ * keeps it open.
  */
 export function useAnchored(
   open: Ref<boolean | undefined>,
@@ -12,6 +13,7 @@ export function useAnchored(
   container: Ref<HTMLElement | string>,
   placement: () => Placement,
   gap = 8,
+  keep: () => (Element | null | undefined)[] = () => [],
 ) {
   const style = ref<Record<string, string>>({ left: '0px', top: '0px', visibility: 'hidden' })
   const side = ref<'top' | 'bottom'>('bottom')
@@ -31,13 +33,13 @@ export function useAnchored(
 
   function outside(e: PointerEvent) {
     const n = e.target as Node
-    if (panel.value?.contains(n) || trigger.value?.contains(n)) return
+    if (panel.value?.contains(n) || trigger.value?.contains(n) || keep().some((k) => k?.contains(n))) return
     open.value = false
   }
   function esc(e: KeyboardEvent) {
     if (e.key === 'Escape') {
       open.value = false
-      trigger.value?.querySelector<HTMLElement>('button,[tabindex]')?.focus()
+      focusBack(trigger.value)
     }
   }
   function on() {
@@ -60,7 +62,8 @@ export function useAnchored(
         on()
       })
     } else off()
-  })
+  // Also when it mounts open.
+  }, { immediate: true })
   onBeforeUnmount(off)
   return { style, side, pointX, place }
 }

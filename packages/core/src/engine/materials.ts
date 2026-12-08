@@ -27,6 +27,12 @@ export interface GlassOptions {
   bezel?: number
   /** Lens zoom, 1 = none. Toggle and slider thumbs use about 1.15 while held. */
   magnify?: number
+  /**
+   * Shows the backdrop from this offset, in CSS px, in place of the backdrop
+   * under the glass. A loupe above the pointer uses it to show the text under
+   * the pointer.
+   */
+  lens?: { x: number; y: number } | null
   /** A tail (popover arrow) on the top or bottom edge. `x` is from the left edge, in CSS px. */
   tail?: GlassTail | null
   /**

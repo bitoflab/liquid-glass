@@ -150,7 +150,7 @@ export function GlassTokenField({
             onKeyDown={key}
           />
         </div>
-        {(text || items.length > 0) && (
+        {(text || items.length > 0) && !disabled && (
           <button
             type="button"
             className="lg-search__clear"
