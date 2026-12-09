@@ -9,7 +9,8 @@ const model = defineModel<string | number>()
 
 const items = computed(() => props.options.map((o) => (typeof o === 'string' ? { label: o, value: o } : o)))
 const root = ref<HTMLElement | null>(null)
-const buttons = ref<HTMLElement[]>([])
+// The ref array of a v-for can lose the DOM order after an update (new `options`): read the buttons from the DOM.
+const buttonList = () => [...(root.value?.querySelectorAll<HTMLElement>(':scope > .lg-segmented__item') ?? [])]
 const indicator = ref<HTMLElement | null>(null)
 useGlass(indicator, { material: 'clear', magnify: 1.1, refraction: 10, bezel: 10 })
 
@@ -19,7 +20,7 @@ const dragLeft = ref<number | null>(null)
 
 const index = computed(() => Math.max(0, items.value.findIndex((i) => i.value === model.value)))
 function measure() {
-  const b = buttons.value[index.value]
+  const b = buttonList()[index.value]
   if (b) box.value = { left: b.offsetLeft, width: b.offsetWidth }
 }
 watch(index, () => nextTick(measure))
@@ -36,8 +37,9 @@ let startLeft = 0
 function nearest(left: number) {
   const centre = left + box.value.width / 2
   let best = 0
-  buttons.value.forEach((b, i) => {
-    if (Math.abs(b.offsetLeft + b.offsetWidth / 2 - centre) < Math.abs(buttons.value[best].offsetLeft + buttons.value[best].offsetWidth / 2 - centre)) best = i
+  const list = buttonList()
+  list.forEach((b, i) => {
+    if (Math.abs(b.offsetLeft + b.offsetWidth / 2 - centre) < Math.abs(list[best].offsetLeft + list[best].offsetWidth / 2 - centre)) best = i
   })
   return best
 }
@@ -48,7 +50,7 @@ function down(e: PointerEvent) {
   startX = e.clientX
   // Pressing another segment jumps there first.
   const r = root.value!.getBoundingClientRect()
-  const hit = buttons.value.findIndex((b) => e.clientX - r.left >= b.offsetLeft && e.clientX - r.left <= b.offsetLeft + b.offsetWidth)
+  const hit = buttonList().findIndex((b) => e.clientX - r.left >= b.offsetLeft && e.clientX - r.left <= b.offsetLeft + b.offsetWidth)
   if (hit >= 0 && hit !== index.value) model.value = items.value[hit].value
   nextTick(() => (startLeft = box.value.left))
 }
@@ -69,7 +71,7 @@ function key(e: KeyboardEvent) {
   e.preventDefault()
   const next = Math.max(0, Math.min(items.value.length - 1, index.value + d))
   model.value = items.value[next].value
-  nextTick(() => buttons.value[next]?.focus())
+  nextTick(() => buttonList()[next]?.focus())
 }
 </script>
 
@@ -97,7 +99,6 @@ function key(e: KeyboardEvent) {
     <button
       v-for="(item, i) in items"
       :key="item.value"
-      ref="buttons"
       type="button"
       role="radio"
       class="lg-segmented__item"

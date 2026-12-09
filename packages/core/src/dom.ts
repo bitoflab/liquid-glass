@@ -76,6 +76,7 @@ export function scrimDim(el: HTMLElement | null | undefined): string | null {
 /**
  * Arrow keys in a menu: Up and Down go from row to row, and a row of choices
  * (`.lg-menu__choices`) counts as one row; Left and Right go along that row.
+ * In a menu that scrolls (`.lg-menu__scroll`), the focused row scrolls into view.
  * Returns true when it moved the focus (then prevent the default).
  */
 export function menuKeyNav(panel: HTMLElement, key: string): boolean {
@@ -89,14 +90,29 @@ export function menuKeyNav(panel: HTMLElement, key: string): boolean {
   if (side) {
     const mates = enabled.filter((r) => group(r) === group(at) && group(at) !== at)
     const i = mates.indexOf(at)
-    if (i >= 0) mates[(i + side + mates.length) % mates.length].focus()
+    if (i >= 0) focusRow(mates[(i + side + mates.length) % mates.length])
     return true
   }
   const groups = [...new Set(enabled.map(group))]
   const g = groups[(groups.indexOf(group(at)) + down + groups.length) % groups.length]
   const pick = enabled.filter((r) => group(r) === g)
-  ;(pick.find((r) => r.getAttribute('aria-checked') === 'true') ?? pick[0])?.focus()
+  const next = pick.find((r) => r.getAttribute('aria-checked') === 'true') ?? pick[0]
+  if (next) focusRow(next)
   return true
+}
+
+/** Focuses a menu item, and scrolls its row into view in a menu that scrolls. */
+function focusRow(el: HTMLElement) {
+  el.focus({ preventScroll: true })
+  const box = el.closest<HTMLElement>('.lg-menu__scroll')
+  if (!box) return
+  // A row of choices shows whole, with its label.
+  const row = el.closest<HTMLElement>('.lg-menu__row') ?? el
+  const b = box.getBoundingClientRect()
+  const r = row.getBoundingClientRect()
+  const pad = parseFloat(getComputedStyle(box).paddingTop) || 0
+  if (r.top < b.top + pad) box.scrollTop -= b.top + pad - r.top
+  else if (r.bottom > b.bottom - pad) box.scrollTop += r.bottom - b.bottom + pad
 }
 
 /**

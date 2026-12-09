@@ -3,6 +3,8 @@ import { ref, useSlots } from 'vue'
 import { useGlass } from '../composables/useGlass'
 import { usePress } from '../composables/usePress'
 import { IconCheck, IconMinus } from '../icons'
+import type { FormRule } from '@bitoflab/liquid-glass-core'
+import { useFormField } from '../composables/form'
 
 const props = withDefaults(
   defineProps<{
@@ -13,6 +15,10 @@ const props = withDefaults(
     /** Accessible name. The default slot is the visible label. */
     label?: string
     disabled?: boolean
+    /** The key of the value in a GlassForm. */
+    name?: string
+    /** The rules that a GlassForm checks. */
+    rules?: FormRule[]
   }>(),
   { indeterminate: false, tint: '#0a84ff', disabled: false },
 )
@@ -20,6 +26,14 @@ const model = defineModel<boolean>({ default: false })
 const slots = useSlots()
 
 const box = ref<HTMLElement | null>(null)
+const el = ref<HTMLElement | null>(null)
+const field = useFormField({
+  name: () => props.name,
+  rules: () => props.rules,
+  value: () => model.value,
+  el: () => el.value,
+  focus: () => el.value?.focus({ preventScroll: true }),
+})
 // Clear glass when off; glass filled with the tint when on.
 useGlass(box, () => (model.value || props.indeterminate ? { material: 'tinted', tint: props.tint } : { material: 'regular' }))
 const { pressed, on } = usePress()
@@ -31,6 +45,7 @@ function toggle() {
 
 <template>
   <button
+    ref="el"
     type="button"
     role="checkbox"
     class="lg-checkbox"
@@ -38,8 +53,11 @@ function toggle() {
     :style="{ '--lg-tint': tint }"
     :aria-checked="indeterminate ? 'mixed' : model"
     :aria-label="label"
+    :name="name"
+    v-bind="field.aria.value"
     :disabled="disabled"
     v-on="on"
+    @blur="field.blur"
     @click="toggle"
   >
     <span ref="box" class="lg-glass lg-checkbox__box">

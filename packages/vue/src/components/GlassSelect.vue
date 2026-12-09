@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { Placement } from '@bitoflab/liquid-glass-core'
+import { computed, ref } from 'vue'
+import type { FormRule, Placement } from '@bitoflab/liquid-glass-core'
+import { useFormField } from '../composables/form'
 import GlassButton from './GlassButton.vue'
 import GlassMenu, { type MenuItem } from './GlassMenu.vue'
 import { IconChevronUpDown } from '../icons'
@@ -21,6 +22,10 @@ const props = withDefaults(
     /** Accessible name of the menu. */
     label?: string
     disabled?: boolean
+    /** The key of the value in a GlassForm. */
+    name?: string
+    /** The rules that a GlassForm checks. */
+    rules?: FormRule[]
   }>(),
   { placeholder: 'Select', size: 'md', placement: 'auto', disabled: false },
 )
@@ -30,6 +35,19 @@ const open = computed({
   get: () => isOpen.value && !props.disabled,
   set: (v: boolean) => (isOpen.value = v && !props.disabled),
 })
+
+const btn = ref<{ $el: HTMLElement } | null>(null)
+const field = useFormField({
+  name: () => props.name,
+  rules: () => props.rules,
+  value: () => model.value,
+  el: () => btn.value?.$el,
+  focus: () => btn.value?.$el.focus({ preventScroll: true }),
+})
+// The focus goes into the open menu: that is not a blur of the field.
+function blur() {
+  if (!open.value) field.blur()
+}
 
 const list = computed(() => props.options.map((o) => (typeof o === 'object' ? o : { label: String(o), value: o, disabled: false })))
 const current = computed(() => list.value.find((o) => o.value === model.value))
@@ -45,7 +63,10 @@ function pick(item: MenuItem) {
 <template>
   <GlassMenu v-model:open="open" :items="items" :placement="placement" :label="label" @select="pick">
     <template #trigger>
-      <GlassButton class="lg-select" :class="{ 'is-empty': !current }" :size="size" :disabled="disabled" aria-haspopup="menu" :aria-expanded="open">
+      <GlassButton
+        ref="btn"
+        v-bind="field.aria.value"
+        class="lg-select" :class="{ 'is-empty': !current }" :size="size" :disabled="disabled" aria-haspopup="menu" :aria-expanded="open" @blur="blur">
         <span class="lg-select__value">{{ current?.label ?? placeholder }}</span>
         <IconChevronUpDown class="lg-select__chevron" />
       </GlassButton>

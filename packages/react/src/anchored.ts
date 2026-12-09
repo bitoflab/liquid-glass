@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
-import { anchor, focusBack, type Placement } from '@bitoflab/liquid-glass-core'
+import { FIT_HEIGHT, anchor, focusBack, panelSize, type Placement } from '@bitoflab/liquid-glass-core'
 import { useIsoLayoutEffect } from './hooks'
 
 const HIDDEN: CSSProperties = { left: '0px', top: '0px', visibility: 'hidden' }
@@ -30,10 +30,15 @@ export function useAnchored(
     const t = trigger.current
     if (!t || !panel) return
     const { placement, gap, container } = latest.current
-    const r = anchor(t, container ?? document.body, { width: panel.offsetWidth, height: panel.offsetHeight }, placement, gap)
+    const { width, height, fit } = panelSize(panel)
+    const r = anchor(t, container ?? document.body, { width, height }, placement, gap, undefined, fit)
     setSide(r.side)
     setPointX(r.originX)
-    setStyle({ left: `${r.left}px`, top: `${r.top}px`, transformOrigin: `${r.originX}px ${r.originY}px` })
+    setStyle({ left: `${r.left}px`, top: `${r.top}px`, transformOrigin: `${r.originX}px ${r.originY}px`, ...(fit ? { [FIT_HEIGHT]: `${r.maxHeight}px` } : {}) } as CSSProperties)
+  }
+  /** A scroll in the panel (a menu that scrolls) does not move the panel. */
+  const scrolled = (e: Event) => {
+    if (!panel?.contains(e.target as Node)) place()
   }
 
   // Place it before the first paint, so it never shows in the corner.
@@ -56,12 +61,12 @@ export function useAnchored(
     document.addEventListener('pointerdown', outside, true)
     document.addEventListener('keydown', esc)
     addEventListener('resize', place)
-    addEventListener('scroll', place, true)
+    addEventListener('scroll', scrolled, true)
     return () => {
       document.removeEventListener('pointerdown', outside, true)
       document.removeEventListener('keydown', esc)
       removeEventListener('resize', place)
-      removeEventListener('scroll', place, true)
+      removeEventListener('scroll', scrolled, true)
     }
   }, [open, panel])
 

@@ -1,5 +1,7 @@
-import { useEffect, useRef, type HTMLAttributes, type MouseEvent, type PointerEvent } from 'react'
-import { useControllable } from '../hooks'
+import { useEffect, useRef, type FocusEvent, type HTMLAttributes, type MouseEvent, type PointerEvent } from 'react'
+import type { FormRule } from '@bitoflab/liquid-glass-core'
+import { useFormField } from '../form'
+import { chain, useControllable } from '../hooks'
 import { IconMinus, IconPlus } from '../icons'
 import { cx } from '../util'
 
@@ -13,11 +15,27 @@ export interface GlassStepperProps extends Omit<HTMLAttributes<HTMLDivElement>, 
   disabled?: boolean
   /** Accessible name of the group, such as "Copies". */
   label?: string
+  /** The key of the value in a GlassForm. */
+  name?: string
+  /** The rules that a GlassForm checks. */
+  rules?: FormRule[]
 }
 
 /** A − / + pair, as the iOS Stepper. Holding a button repeats. */
-export function GlassStepper({ value, defaultValue = 0, onChange, min = -Infinity, max = Infinity, step = 1, disabled = false, label, className, ...rest }: GlassStepperProps) {
+export function GlassStepper({ value, defaultValue = 0, onChange, min = -Infinity, max = Infinity, step = 1, disabled = false, label, name, rules, className, ...rest }: GlassStepperProps) {
   const [current, set] = useControllable(value, defaultValue, onChange)
+  const el = useRef<HTMLDivElement | null>(null)
+  const field = useFormField({
+    name,
+    rules,
+    value: current,
+    el: () => el.current,
+    focus: () => el.current?.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true }),
+  })
+  // The group loses the focus when it leaves both buttons.
+  const focusout = (e: FocusEvent<HTMLDivElement>) => {
+    if (!el.current?.contains(e.relatedTarget as Node | null)) field.blur()
+  }
   // The repeat timer reads the newest value, not the one of its render.
   const now = useRef(current)
   now.current = current
@@ -56,7 +74,7 @@ export function GlassStepper({ value, defaultValue = 0, onChange, min = -Infinit
     onClick: (e: MouseEvent) => click(e, d),
   })
   return (
-    <div {...rest} className={cx('lg-stepper', disabled && 'is-disabled', className)} role="group" aria-label={label}>
+    <div {...rest} ref={el} className={cx('lg-stepper', disabled && 'is-disabled', className)} role="group" aria-label={label} {...field.aria} onBlur={chain(rest.onBlur, focusout)}>
       <button {...button(-1)} aria-label="Decrease" disabled={disabled || current <= min}>
         <IconMinus />
       </button>

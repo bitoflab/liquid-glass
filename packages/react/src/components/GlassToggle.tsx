@@ -1,14 +1,19 @@
-import { useRef, useState, type ButtonHTMLAttributes, type PointerEvent, type Ref } from 'react'
-import { capture } from '@bitoflab/liquid-glass-core'
-import { useControllable, useGlass } from '../hooks'
+import { useRef, useState, type ButtonHTMLAttributes, type FocusEvent, type PointerEvent, type Ref } from 'react'
+import { capture, type FormRule } from '@bitoflab/liquid-glass-core'
+import { useFormField } from '../form'
+import { chain, useControllable, useGlass, useMergeRefs } from '../hooks'
 import { cx } from '../util'
 
-export interface GlassToggleProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'value' | 'defaultValue' | 'onChange'> {
+export interface GlassToggleProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'value' | 'defaultValue' | 'onChange' | 'name'> {
   value?: boolean
   defaultValue?: boolean
   onChange?: (value: boolean) => void
   disabled?: boolean
   label?: string
+  /** The key of the value in a GlassForm. */
+  name?: string
+  /** The rules that a GlassForm checks. */
+  rules?: FormRule[]
   ref?: Ref<HTMLButtonElement>
 }
 
@@ -17,8 +22,11 @@ const THUMB = 38
 const INSET = 2
 
 /** The iOS switch. Drag the knob or press it. */
-export function GlassToggle({ value, defaultValue = false, onChange, disabled = false, label, className, ...rest }: GlassToggleProps) {
+export function GlassToggle({ value, defaultValue = false, onChange, disabled = false, label, name, rules, className, ref, ...rest }: GlassToggleProps) {
   const [on, setOn] = useControllable(value, defaultValue, onChange)
+  const el = useRef<HTMLButtonElement | null>(null)
+  const rootRef = useMergeRefs<HTMLButtonElement>(el, ref)
+  const field = useFormField({ name, rules, value: on, el: () => el.current, focus: () => el.current?.focus({ preventScroll: true }) })
   // While held, the knob turns into a glass lens over the track.
   const thumb = useGlass({ material: 'clear', magnify: 1.15, refraction: 9, bezel: 9 })
 
@@ -67,12 +75,16 @@ export function GlassToggle({ value, defaultValue = false, onChange, disabled = 
   return (
     <button
       {...rest}
+      ref={rootRef}
       type="button"
       role="switch"
       className={cx('lg-toggle', on && 'is-on', active && 'is-active', dragX !== null && 'is-dragging', className)}
       aria-checked={on}
       aria-label={label}
+      name={name}
+      {...field.aria}
       disabled={disabled}
+      onBlur={chain<FocusEvent<HTMLButtonElement>>(rest.onBlur, field.blur)}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}

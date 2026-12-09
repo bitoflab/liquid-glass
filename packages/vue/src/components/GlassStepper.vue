@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { onBeforeUnmount } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
+import type { FormRule } from '@bitoflab/liquid-glass-core'
+import { useFormField } from '../composables/form'
 import { IconMinus, IconPlus } from '../icons'
 
 /** A − / + pair, as the iOS Stepper. Holding a button repeats. */
@@ -11,10 +13,26 @@ const props = withDefaults(
     disabled?: boolean
     /** Accessible name of the group, such as "Copies". */
     label?: string
+    /** The key of the value in a GlassForm. */
+    name?: string
+    /** The rules that a GlassForm checks. */
+    rules?: FormRule[]
   }>(),
   { min: -Infinity, max: Infinity, step: 1, disabled: false },
 )
 const model = defineModel<number>({ default: 0 })
+const el = ref<HTMLElement | null>(null)
+const field = useFormField({
+  name: () => props.name,
+  rules: () => props.rules,
+  value: () => model.value,
+  el: () => el.value,
+  focus: () => el.value?.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true }),
+})
+// The group loses the focus when it leaves both buttons.
+function focusout(e: FocusEvent) {
+  if (!el.value?.contains(e.relatedTarget as Node | null)) field.blur()
+}
 
 function change(d: number) {
   const v = Math.round((model.value + d * props.step) * 1e6) / 1e6
@@ -42,7 +60,7 @@ onBeforeUnmount(stop)
 </script>
 
 <template>
-  <div class="lg-stepper" :class="{ 'is-disabled': disabled }" role="group" :aria-label="label">
+  <div ref="el" class="lg-stepper" :class="{ 'is-disabled': disabled }" role="group" :aria-label="label" v-bind="field.aria.value" @focusout="focusout">
     <button
       type="button"
       class="lg-stepper__button"

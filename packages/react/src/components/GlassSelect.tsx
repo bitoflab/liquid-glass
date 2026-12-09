@@ -1,4 +1,6 @@
-import type { Placement } from '@bitoflab/liquid-glass-core'
+import { useRef } from 'react'
+import type { FormRule, Placement } from '@bitoflab/liquid-glass-core'
+import { useFormField } from '../form'
 import { useControllable } from '../hooks'
 import { IconChevronUpDown } from '../icons'
 import { cx } from '../util'
@@ -22,6 +24,10 @@ export interface GlassSelectProps<T extends string | number = string | number> {
   /** Accessible name of the menu. */
   label?: string
   disabled?: boolean
+  /** The key of the value in a GlassForm. */
+  name?: string
+  /** The rules that a GlassForm checks. */
+  rules?: FormRule[]
   className?: string
 }
 
@@ -42,11 +48,15 @@ export function GlassSelect<T extends string | number = string | number>({
   placement = 'auto',
   label,
   disabled = false,
+  name,
+  rules,
   className,
 }: GlassSelectProps<T>) {
   const [current, setCurrent] = useControllable<T | undefined>(value, defaultValue, onChange as ((v: T | undefined) => void) | undefined)
   const [isOpen, setOpen] = useControllable(open, defaultOpen, onOpenChange)
   const shown = isOpen && !disabled
+  const btn = useRef<HTMLElement | null>(null)
+  const field = useFormField({ name, rules, value: current, el: () => btn.current, focus: () => btn.current?.focus({ preventScroll: true }) })
 
   const list = options.map((o) => (typeof o === 'object' ? o : { label: String(o), value: o, disabled: false }))
   const chosen = list.find((o) => o.value === current)
@@ -65,7 +75,17 @@ export function GlassSelect<T extends string | number = string | number>({
         if (o) setCurrent(o.value as T)
       }}
       trigger={
-        <GlassButton className={cx('lg-select', !chosen && 'is-empty', className)} size={size} disabled={disabled} aria-haspopup="menu" aria-expanded={shown}>
+        <GlassButton
+          ref={btn}
+          {...field.aria}
+          className={cx('lg-select', !chosen && 'is-empty', className)}
+          size={size}
+          disabled={disabled}
+          aria-haspopup="menu"
+          aria-expanded={shown}
+          // The focus goes into the open menu: that is not a blur of the field.
+          onBlur={() => !shown && field.blur()}
+        >
           <span className="lg-select__value">{chosen?.label ?? placeholder}</span>
           <IconChevronUpDown className="lg-select__chevron" />
         </GlassButton>

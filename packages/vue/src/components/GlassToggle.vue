@@ -1,15 +1,34 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useGlass } from '../composables/useGlass'
-import { capture } from '@bitoflab/liquid-glass-core'
+import { capture, type FormRule } from '@bitoflab/liquid-glass-core'
+import { useFormField } from '../composables/form'
 
-const props = withDefaults(defineProps<{ disabled?: boolean; label?: string }>(), { disabled: false })
+const props = withDefaults(
+  defineProps<{
+    disabled?: boolean
+    label?: string
+    /** The key of the value in a GlassForm. */
+    name?: string
+    /** The rules that a GlassForm checks. */
+    rules?: FormRule[]
+  }>(),
+  { disabled: false },
+)
 const model = defineModel<boolean>({ default: false })
 
 const TRACK = 64
 const THUMB = 38
 const INSET = 2
 const thumb = ref<HTMLElement | null>(null)
+const el = ref<HTMLElement | null>(null)
+const field = useFormField({
+  name: () => props.name,
+  rules: () => props.rules,
+  value: () => model.value,
+  el: () => el.value,
+  focus: () => el.value?.focus({ preventScroll: true }),
+})
 // While held, the knob turns into a glass lens over the track.
 useGlass(thumb, { material: 'clear', magnify: 1.15, refraction: 9, bezel: 9 })
 
@@ -55,13 +74,17 @@ function click(e: MouseEvent) {
 
 <template>
   <button
+    ref="el"
     type="button"
     role="switch"
     class="lg-toggle"
     :class="{ 'is-on': model, 'is-active': active, 'is-dragging': dragX !== null }"
     :aria-checked="model"
     :aria-label="label"
+    :name="name"
+    v-bind="field.aria.value"
     :disabled="disabled"
+    @blur="field.blur"
     @pointerdown="down"
     @pointermove="move"
     @pointerup="up"

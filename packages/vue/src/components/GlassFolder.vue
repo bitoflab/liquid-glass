@@ -82,10 +82,12 @@ function esc(e: KeyboardEvent) {
 }
 watch(
   open,
-  (v) => {
+  (v, was) => {
     if (v) document.addEventListener('keydown', esc)
     else {
       document.removeEventListener('keydown', esc)
+      // A folder that mounts closed takes no focus.
+      if (was === undefined) return
       // Give the focus back to the folder icon when it was in the folder.
       const a = document.activeElement
       if (!a || a === document.body || wrap.value?.contains(a)) nextTick(() => btn.value?.focus({ preventScroll: true }))

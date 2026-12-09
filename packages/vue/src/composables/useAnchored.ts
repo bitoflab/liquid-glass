@@ -1,5 +1,5 @@
 import { nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
-import { anchor, focusBack, type Placement } from '@bitoflab/liquid-glass-core'
+import { FIT_HEIGHT, anchor, focusBack, panelSize, type Placement } from '@bitoflab/liquid-glass-core'
 
 /**
  * Keeps a floating panel next to its trigger while `open` is true, and closes
@@ -25,10 +25,15 @@ export function useAnchored(
     const p = panel.value
     if (!t || !p) return
     const c = typeof container.value === 'string' ? document.body : container.value
-    const r = anchor(t, c, { width: p.offsetWidth, height: p.offsetHeight }, placement(), gap)
+    const { width, height, fit } = panelSize(p)
+    const r = anchor(t, c, { width, height }, placement(), gap, undefined, fit)
     side.value = r.side
     pointX.value = r.originX
-    style.value = { left: `${r.left}px`, top: `${r.top}px`, transformOrigin: `${r.originX}px ${r.originY}px` }
+    style.value = { left: `${r.left}px`, top: `${r.top}px`, transformOrigin: `${r.originX}px ${r.originY}px`, ...(fit ? { [FIT_HEIGHT]: `${r.maxHeight}px` } : {}) }
+  }
+  /** A scroll in the panel (a menu that scrolls) does not move the panel. */
+  function scrolled(e: Event) {
+    if (!panel.value?.contains(e.target as Node)) place()
   }
 
   function outside(e: PointerEvent) {
@@ -46,13 +51,13 @@ export function useAnchored(
     document.addEventListener('pointerdown', outside, true)
     document.addEventListener('keydown', esc)
     addEventListener('resize', place)
-    addEventListener('scroll', place, true)
+    addEventListener('scroll', scrolled, true)
   }
   function off() {
     document.removeEventListener('pointerdown', outside, true)
     document.removeEventListener('keydown', esc)
     removeEventListener('resize', place)
-    removeEventListener('scroll', place, true)
+    removeEventListener('scroll', scrolled, true)
   }
   watch(open, (v) => {
     if (v) {

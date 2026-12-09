@@ -88,9 +88,12 @@ export function GlassMenu({ items, trigger, open, defaultOpen = false, onOpenCha
       <Layer className="lg-layer--passive">
         {p.mounted && (
           <div ref={refs} className={cx('lg-glass lg-menu', `is-${side}`, p.className, className)} style={style} role="menu" aria-label={label} onKeyDown={key}>
-            {items.map((item, i) => (
-              <MenuRow key={i} item={item} checks={checks} divider={item.divider} onChoose={choose} />
-            ))}
+            {/* A long menu scrolls here: the glass stays on the panel. */}
+            <div className="lg-menu__scroll">
+              {items.map((item, i) => (
+                <MenuRow key={i} item={item} checks={checks} divider={item.divider} onChoose={choose} />
+              ))}
+            </div>
           </div>
         )}
       </Layer>

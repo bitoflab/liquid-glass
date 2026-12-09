@@ -10,6 +10,12 @@ export interface GlassSlideToConfirmProps extends Omit<HTMLAttributes<HTMLDivEle
   /** Knob colour. Any CSS colour. */
   tint?: string
   disabled?: boolean
+  /**
+   * A colour that covers the page under the slider, such as the scrim of a
+   * dimmed screen. The glass then shows the dimmed page. A getter is read
+   * on each frame, so a fading scrim fades the dimming too.
+   */
+  dim?: string | null | (() => string | null)
   /** Fires when the knob reaches the end. */
   onConfirm?: () => void
   /** The knob icon. */
@@ -22,11 +28,11 @@ const KNOB = 56
 const PAD = 4
 
 /** Drag the knob to the end to confirm, as in "slide to power off". */
-export function GlassSlideToConfirm({ label = 'slide to confirm', tint = '#0a84ff', disabled = false, onConfirm, icon, ref, className, style, ...rest }: GlassSlideToConfirmProps) {
+export function GlassSlideToConfirm({ label = 'slide to confirm', tint = '#0a84ff', disabled = false, dim, onConfirm, icon, ref, className, style, ...rest }: GlassSlideToConfirmProps) {
   const root = useRef<HTMLDivElement | null>(null)
-  const glass = useGlass({ material: 'regular' })
+  const glass = useGlass(() => ({ material: 'regular', dim: typeof dim === 'function' ? dim() : dim }))
   const refs = useMergeRefs<HTMLDivElement>(glass, root, ref)
-  // While held, the knob turns into a clear glass lens over the track.
+  // While held, the knob turns into a clear glass lens over the track. It sees the dim of the track.
   const knob = useGlass({ material: 'clear', magnify: 1.12, refraction: 10, bezel: 10 })
 
   const [x, setX] = useState(0)

@@ -74,45 +74,48 @@ const toggle = () => (open.value = !open.value)
     <div class="lg-layer lg-layer--passive" :class="{ 'lg-layer--fixed': !inSurface }">
       <Transition name="lg-grow" @after-enter="focusFirst">
         <div v-if="open" ref="panel" class="lg-glass lg-menu" :class="`is-${side}`" :style="style" role="menu" :aria-label="label" @keydown="key">
-          <template v-for="(item, n) in items" :key="n">
-            <hr v-if="item.divider" class="lg-menu__divider" />
-            <div v-if="item.row" class="lg-menu__row" role="group" :aria-label="item.label">
-              <span v-if="item.row === 'palette' && item.label" class="lg-menu__row-label" aria-hidden="true">{{ item.label }}</span>
-              <div class="lg-menu__choices" :class="`lg-menu__choices--${item.row}`">
-                <button
-                  v-for="(c, k) in item.items ?? []"
-                  :key="k"
-                  type="button"
-                  :role="item.row === 'palette' ? 'menuitemradio' : 'menuitem'"
-                  class="lg-menu__choice"
-                  :class="{ 'is-checked': item.row === 'palette' && c.checked, 'is-destructive': c.role === 'destructive' }"
-                  :aria-checked="item.row === 'palette' ? !!c.checked : undefined"
-                  :aria-label="item.row === 'palette' ? c.label : undefined"
-                  :title="item.row === 'palette' ? c.label : undefined"
-                  :disabled="c.disabled"
-                  :style="c.color ? { color: c.color } : undefined"
-                  @click="choose(c)"
-                >
-                  <component :is="c.icon" v-if="c.icon" class="lg-menu__choice-icon" />
-                  <span v-if="item.row === 'controls' || !c.icon" class="lg-menu__choice-label">{{ c.label }}</span>
-                </button>
+          <!-- A long menu scrolls here: the glass stays on the panel. -->
+          <div class="lg-menu__scroll">
+            <template v-for="(item, n) in items" :key="n">
+              <hr v-if="item.divider" class="lg-menu__divider" />
+              <div v-if="item.row" class="lg-menu__row" role="group" :aria-label="item.label">
+                <span v-if="item.row === 'palette' && item.label" class="lg-menu__row-label" aria-hidden="true">{{ item.label }}</span>
+                <div class="lg-menu__choices" :class="`lg-menu__choices--${item.row}`">
+                  <button
+                    v-for="(c, k) in item.items ?? []"
+                    :key="k"
+                    type="button"
+                    :role="item.row === 'palette' ? 'menuitemradio' : 'menuitem'"
+                    class="lg-menu__choice"
+                    :class="{ 'is-checked': item.row === 'palette' && c.checked, 'is-destructive': c.role === 'destructive' }"
+                    :aria-checked="item.row === 'palette' ? !!c.checked : undefined"
+                    :aria-label="item.row === 'palette' ? c.label : undefined"
+                    :title="item.row === 'palette' ? c.label : undefined"
+                    :disabled="c.disabled"
+                    :style="c.color ? { color: c.color } : undefined"
+                    @click="choose(c)"
+                  >
+                    <component :is="c.icon" v-if="c.icon" class="lg-menu__choice-icon" />
+                    <span v-if="item.row === 'controls' || !c.icon" class="lg-menu__choice-label">{{ c.label }}</span>
+                  </button>
+                </div>
               </div>
-            </div>
-            <button
-              v-else
-              type="button"
-              :role="checks ? 'menuitemradio' : 'menuitem'"
-              class="lg-menu__item"
-              :class="{ 'is-destructive': item.role === 'destructive' }"
-              :aria-checked="checks ? !!item.checked : undefined"
-              :disabled="item.disabled"
-              @click="choose(item)"
-            >
-              <span v-if="checks" class="lg-menu__check"><IconCheck v-if="item.checked" /></span>
-              <span class="lg-menu__label">{{ item.label }}</span>
-              <component :is="item.icon" v-if="item.icon" class="lg-menu__icon" />
-            </button>
-          </template>
+              <button
+                v-else
+                type="button"
+                :role="checks ? 'menuitemradio' : 'menuitem'"
+                class="lg-menu__item"
+                :class="{ 'is-destructive': item.role === 'destructive' }"
+                :aria-checked="checks ? !!item.checked : undefined"
+                :disabled="item.disabled"
+                @click="choose(item)"
+              >
+                <span v-if="checks" class="lg-menu__check"><IconCheck v-if="item.checked" /></span>
+                <span class="lg-menu__label">{{ item.label }}</span>
+                <component :is="item.icon" v-if="item.icon" class="lg-menu__icon" />
+              </button>
+            </template>
+          </div>
         </div>
       </Transition>
     </div>

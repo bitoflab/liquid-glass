@@ -11,6 +11,12 @@ const props = withDefaults(
     /** Knob colour. Any CSS colour. */
     tint?: string
     disabled?: boolean
+    /**
+     * A colour that covers the page under the slider, such as the scrim of a
+     * dimmed screen. The glass then shows the dimmed page. A getter is read
+     * on each frame, so a fading scrim fades the dimming too.
+     */
+    dim?: string | null | (() => string | null)
   }>(),
   { label: 'slide to confirm', tint: '#0a84ff', disabled: false },
 )
@@ -23,8 +29,8 @@ const PAD = 4
 
 const root = ref<HTMLElement | null>(null)
 const knob = ref<HTMLElement | null>(null)
-useGlass(root, { material: 'regular' })
-// While held, the knob turns into a clear glass lens over the track.
+useGlass(root, () => ({ material: 'regular', dim: typeof props.dim === 'function' ? props.dim() : props.dim }))
+// While held, the knob turns into a clear glass lens over the track. It sees the dim of the track.
 useGlass(knob, { material: 'clear', magnify: 1.12, refraction: 10, bezel: 10 })
 
 const x = ref(0)

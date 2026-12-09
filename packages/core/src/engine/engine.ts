@@ -27,6 +27,12 @@ import { glassSettings, resolveLook, type GlassOptions, type GlassSettings, type
 
 const MAX_TEX = 4096
 const MAX_DPR = 2
+/**
+ * The largest area of the shared canvas, in device pixels (4096 × 4096). Safari
+ * limits the area of a canvas to about this value, and iOS can limit it more.
+ * A larger canvas gets a smaller drawing buffer, or no drawing.
+ */
+const MAX_CANVAS_AREA = 16_777_216
 
 // ————— GL —————
 
@@ -34,6 +40,8 @@ interface Gl {
   gl: WebGL2RenderingContext
   canvas: HTMLCanvasElement
   u: Record<string, WebGLUniformLocation | null>
+  /** The largest drawing buffer side that the GPU gives, in device pixels. */
+  max: number
 }
 
 let glState: Gl | null | undefined
@@ -82,7 +90,9 @@ function initGl(): Gl | null {
     for (const s of surfaces) s.dropTexture()
     for (const i of instances) i.unready()
   })
-  glState = { gl, canvas, u }
+  const viewport = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array
+  const max = Math.min(viewport[0], viewport[1], gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number)
+  glState = { gl, canvas, u, max }
   return glState
 }
 
@@ -487,6 +497,8 @@ class Instance {
   private pad = ''
   private io: IntersectionObserver
   private ro: ResizeObserver
+  /** Watches the host's children, so that the canvas stays in the host. */
+  private mo: MutationObserver | null = null
 
   constructor(
     readonly host: HTMLElement,
@@ -540,7 +552,19 @@ class Instance {
       this.host.prepend(c)
       this.canvas = c
       this.ctx = c.getContext('2d')
+      // A framework that sets the host's text (Vue `{{ label }}`, React `{label}`)
+      // sets `textContent`, and that removes the canvas. The observer puts it back
+      // before the next paint. The canvas keeps its pixels, so no redraw is necessary.
+      this.mo = new MutationObserver(() => this.keepCanvas())
+      this.mo.observe(this.host, { childList: true })
     }
+    this.keepCanvas()
+  }
+
+  /** Puts the canvas back as the first child of the host, if something removed it. */
+  private keepCanvas() {
+    // Our own prepend adds a record too; then the canvas is in the host and nothing happens.
+    if (this.canvas && this.canvas.parentNode !== this.host) this.host.prepend(this.canvas)
   }
 
   draw(g: Gl) {
@@ -619,18 +643,52 @@ class Instance {
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       return
     }
-    const bw = Math.max(1, Math.round(cw * dpr))
-    const bh = Math.max(1, Math.round(ch * dpr))
     const { gl, canvas: glc, u } = g
+    // The shared canvas cannot grow past the GPU limit. A taller or wider glass draws at a lower pixel ratio.
+    let px = Math.min(dpr, g.max / cw, g.max / ch)
+    let bw = Math.max(1, Math.min(g.max, Math.round(cw * px)))
+    let bh = Math.max(1, Math.min(g.max, Math.round(ch * px)))
+    // A very large glass draws at a lower pixel ratio too, so that it alone stays under the area limit.
+    if (bw * bh > MAX_CANVAS_AREA) {
+      px = Math.sqrt(MAX_CANVAS_AREA / (cw * ch))
+      bw = Math.max(1, Math.min(g.max, Math.floor(cw * px)))
+      bh = Math.max(1, Math.min(g.max, Math.floor(ch * px)))
+    }
     if (glc.width < bw || glc.height < bh) {
-      glc.width = Math.max(glc.width, Math.ceil(bw / 256) * 256)
-      glc.height = Math.max(glc.height, Math.ceil(bh / 256) * 256)
+      const fit = (n: number) => Math.min(g.max, Math.ceil(n / 256) * 256)
+      let gw = Math.max(glc.width, fit(bw))
+      let gh = Math.max(glc.height, fit(bh))
+      // A wide glass and a tall glass together can pass the area limit. Then the canvas fits just this glass.
+      if (gw * gh > MAX_CANVAS_AREA) {
+        gw = fit(bw)
+        gh = fit(bh)
+        if (gw * gh > MAX_CANVAS_AREA) {
+          gw = bw
+          gh = bh
+        }
+      }
+      glc.width = gw
+      glc.height = gh
+      // A browser can still give a smaller drawing buffer. Then the canvas takes the size of
+      // the buffer, so that the viewport and the copy below use the same pixels.
+      if (gl.drawingBufferWidth && gl.drawingBufferHeight && (gl.drawingBufferWidth !== gw || gl.drawingBufferHeight !== gh)) {
+        glc.width = gl.drawingBufferWidth
+        glc.height = gl.drawingBufferHeight
+      }
+    }
+    // A glass that does not fit in the drawing buffer draws at a lower pixel ratio.
+    const shrink = Math.min(1, glc.width / bw, glc.height / bh)
+    if (shrink > 0 && shrink < 1) {
+      px *= shrink
+      bw = Math.max(1, Math.min(glc.width, Math.floor(cw * px)))
+      bh = Math.max(1, Math.min(glc.height, Math.floor(ch * px)))
     }
     if (canvas.width !== bw || canvas.height !== bh) {
       canvas.width = bw
       canvas.height = bh
     }
-    gl.viewport(0, glc.height - bh, bw, bh)
+    // The drawing buffer can be smaller than the canvas size: place the viewport from its real height.
+    gl.viewport(0, gl.drawingBufferHeight - bh, bw, bh)
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, s.texture)
     gl.uniform2f(u.uTexSize, s.texW, s.texH)
@@ -641,7 +699,7 @@ class Instance {
     gl.uniform4f(u.uTail, tailX, tail ? (tail.side === 'top' ? -1 : 1) : 0, tailLen * 2.2, tailLen)
     gl.uniform2f(u.uOrigin, ox, oy)
     gl.uniform2f(u.uRectScale, rect.width / w, rect.height / h)
-    gl.uniform1f(u.uPx, 1 / dpr)
+    gl.uniform1f(u.uPx, 1 / px)
     gl.uniform1f(u.uBlur, look.blur)
     gl.uniform1f(u.uRefract, look.refraction)
     gl.uniform1f(u.uBezel, look.bezel)
@@ -698,6 +756,9 @@ class Instance {
   destroy() {
     this.io.disconnect()
     this.ro.disconnect()
+    // Stop the observer first: it must not put the canvas back.
+    this.mo?.disconnect()
+    this.mo = null
     this.canvas?.remove()
     this.unready()
     this.host.removeAttribute('data-glass')

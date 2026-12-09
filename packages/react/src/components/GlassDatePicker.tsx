@@ -1,4 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
+import type { FormRule } from '@bitoflab/liquid-glass-core'
+import { useFormField } from '../form'
 import { useAnchored } from '../anchored'
 import { useSurface } from '../context'
 import { useControllable, useGlass, useMergeRefs } from '../hooks'
@@ -23,6 +25,10 @@ export interface GlassDatePickerProps {
   minuteStep?: number
   disabled?: boolean
   label?: string
+  /** The key of the value in a GlassForm. */
+  name?: string
+  /** The rules that a GlassForm checks. */
+  rules?: FormRule[]
   className?: string
 }
 
@@ -46,9 +52,12 @@ function weekStartOf(locale: string | undefined, firstDay: number | undefined) {
  * The compact iOS DatePicker: a date pill and a time pill. The date pill opens
  * a calendar, the time pill opens hour and minute wheels, both on glass.
  */
-export function GlassDatePicker({ value, defaultValue, onChange, mode = 'datetime', min, max, locale, firstDay, minuteStep = 1, disabled = false, label, className }: GlassDatePickerProps) {
+export function GlassDatePicker({ value, defaultValue, onChange, mode = 'datetime', min, max, locale, firstDay, minuteStep = 1, disabled = false, label, name, rules, className }: GlassDatePickerProps) {
   const [initial] = useState(() => defaultValue ?? new Date())
   const [date, setDate] = useControllable(value, initial, onChange)
+  const group = useRef<HTMLDivElement | null>(null)
+  // The value changes in the panel: a change checks the field, not a blur.
+  const field = useFormField({ name, rules, value: date, el: () => group.current, focus: () => group.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true }) })
   const { overlay } = useSurface()
   const [which, setWhich] = useState<'date' | 'time' | null>(null)
   const [open, setOpen] = useState(false)
@@ -146,7 +155,7 @@ export function GlassDatePicker({ value, defaultValue, onChange, mode = 'datetim
 
   return (
     <>
-      <div className={cx('lg-datepicker', disabled && 'is-disabled', className)} role="group" aria-label={label}>
+      <div ref={group} className={cx('lg-datepicker', disabled && 'is-disabled', className)} role="group" aria-label={label} {...field.aria}>
         {mode !== 'time' && (
           <button ref={dateBtn} type="button" className={cx('lg-datepicker__pill', which === 'date' && 'is-open')} disabled={disabled} aria-expanded={which === 'date'} onClick={() => show('date')}>
             {fmt.date.format(date)}

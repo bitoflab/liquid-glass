@@ -1,14 +1,22 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { scrimDim, useGlass } from '../composables/useGlass'
-import { capture, focusOverlay, holdPageScroll } from '@bitoflab/liquid-glass-core'
+import { capture, dragBlocked, focusOverlay, holdPageScroll } from '@bitoflab/liquid-glass-core'
 import { useSurface } from '../composables/context'
 
-type Detent = 'medium' | 'large'
-const props = withDefaults(defineProps<{ detents?: Detent[]; dismissible?: boolean; label?: string }>(), {
-  detents: () => ['medium', 'large'],
-  dismissible: true,
-})
+type Detent = 'small' | 'medium' | 'large'
+const props = withDefaults(
+  defineProps<{
+    detents?: Detent[]
+    dismissible?: boolean
+    label?: string
+    /** False: no dimmed page, and the page behind stays in use, as the Maps place card. */
+    modal?: boolean
+  }>(),
+  { detents: () => ['medium', 'large'], dismissible: true, modal: true },
+)
+/** The detents of the sheet from low to high. */
+const steps = computed(() => (['small', 'medium', 'large'] as Detent[]).filter((d) => props.detents.includes(d)))
 const open = defineModel<boolean>('open', { default: false })
 const detent = defineModel<Detent>('detent', { default: 'medium' })
 
@@ -26,6 +34,9 @@ function down(e: PointerEvent) {
   if (e.button !== 0) return
   pressed = true
   startY = e.clientY
+  // Capture at once, so a fast first move off the grabber still drags. A press
+  // on a header control is not captured: a captured click goes to the handle.
+  if (!dragBlocked(e.target)) capture(e)
 }
 function move(e: PointerEvent) {
   if (!pressed) return
@@ -33,11 +44,12 @@ function move(e: PointerEvent) {
   if (!dragging.value) {
     // A press becomes a drag only after a few px: a press on a header button stays a click.
     if (Math.abs(d) < 6) return
+    // A press on a header control is captured here.
     capture(e)
     dragging.value = true
   }
   // Pulling up past the top detent resists.
-  dy.value = d < 0 && (detent.value === 'large' || !props.detents.includes('large')) ? d / 4 : d
+  dy.value = d < 0 && steps.value.indexOf(detent.value) >= steps.value.length - 1 ? d / 4 : d
 }
 function up() {
   pressed = false
@@ -45,10 +57,12 @@ function up() {
   dragging.value = false
   const d = dy.value
   dy.value = 0
+  // Down goes to the next lower detent, or closes the sheet from the lowest one. Up goes one detent higher.
+  const i = steps.value.indexOf(detent.value)
   if (d > 110) {
-    if (detent.value === 'large' && props.detents.includes('medium')) detent.value = 'medium'
+    if (i > 0) detent.value = steps.value[i - 1]
     else if (props.dismissible) open.value = false
-  } else if (d < -60 && detent.value === 'medium' && props.detents.includes('large')) detent.value = 'large'
+  } else if (d < -60 && i >= 0 && i < steps.value.length - 1) detent.value = steps.value[i + 1]
 }
 const style = computed(() => (dy.value ? { transform: `translateY(${dy.value}px)`, transition: 'none' } : undefined))
 
@@ -95,10 +109,10 @@ onBeforeUnmount(() => {
   <Teleport :to="overlay" defer>
     <div class="lg-layer" :class="{ 'lg-layer--fixed': !inSurface }">
       <Transition name="lg-fade">
-        <div v-if="open" ref="scrim" class="lg-scrim" @click="dismissible && (open = false)" />
+        <div v-if="open && modal" ref="scrim" class="lg-scrim" @click="dismissible && (open = false)" />
       </Transition>
       <Transition name="lg-sheet">
-        <section v-if="open" ref="sheet" class="lg-glass lg-sheet" :class="`lg-sheet--${detent}`" :style="style" role="dialog" aria-modal="true" :aria-label="label" tabindex="-1">
+        <section v-if="open" ref="sheet" class="lg-glass lg-sheet" :class="`lg-sheet--${detent}`" :style="style" role="dialog" :aria-modal="modal || undefined" :aria-label="label" tabindex="-1">
           <div class="lg-sheet__handle" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up">
             <span class="lg-sheet__grabber" />
             <slot name="header" />

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import type { FormRule } from '@bitoflab/liquid-glass-core'
+import { useFormField } from '../composables/form'
 import { useGlass } from '../composables/useGlass'
 import { useSurface } from '../composables/context'
 import { useAnchored } from '../composables/useAnchored'
@@ -23,10 +25,24 @@ const props = withDefaults(
     minuteStep?: number
     disabled?: boolean
     label?: string
+    /** The key of the value in a GlassForm. */
+    name?: string
+    /** The rules that a GlassForm checks. */
+    rules?: FormRule[]
   }>(),
   { mode: 'datetime', minuteStep: 1, disabled: false },
 )
 const model = defineModel<Date>({ default: () => new Date() })
+
+const group = ref<HTMLElement | null>(null)
+// The value changes in the panel: a change checks the field, not a blur.
+const field = useFormField({
+  name: () => props.name,
+  rules: () => props.rules,
+  value: () => model.value,
+  el: () => group.value,
+  focus: () => group.value?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true }),
+})
 
 const { overlay, inSurface } = useSurface()
 const which = ref<'date' | 'time' | null>(null)
@@ -152,7 +168,7 @@ function setTime(h: number, m: number) {
 </script>
 
 <template>
-  <div class="lg-datepicker" :class="{ 'is-disabled': disabled }" role="group" :aria-label="label">
+  <div ref="group" class="lg-datepicker" :class="{ 'is-disabled': disabled }" role="group" :aria-label="label" v-bind="field.aria.value">
     <button
       v-if="mode !== 'time'"
       ref="dateBtn"

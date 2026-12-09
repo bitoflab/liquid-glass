@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
-import { capture, focusOverlay, holdPageScroll, scrimDim } from '@bitoflab/liquid-glass-core'
+import { capture, dragBlocked, focusOverlay, holdPageScroll, scrimDim } from '@bitoflab/liquid-glass-core'
 import { useControllable, useGlass, useIsoLayoutEffect, useMergeRefs } from '../hooks'
 import { Layer } from '../layer'
 import { usePresence } from '../transition'
 import { cx } from '../util'
 
-export type SheetDetent = 'medium' | 'large'
+export type SheetDetent = 'small' | 'medium' | 'large'
+
+const ORDER: SheetDetent[] = ['small', 'medium', 'large']
 
 export interface GlassSheetProps {
   open?: boolean
@@ -19,6 +21,8 @@ export interface GlassSheetProps {
   /** A drag down, a press on the dimmed page or Escape closes it. */
   dismissible?: boolean
   label?: string
+  /** False: no dimmed page, and the page behind stays in use, as the Maps place card. */
+  modal?: boolean
   /** Content next to the grabber, such as a title and a Done button. */
   header?: ReactNode
   className?: string
@@ -36,13 +40,16 @@ export function GlassSheet({
   detents = ['medium', 'large'],
   dismissible = true,
   label,
+  modal = true,
   header,
   className,
   children,
 }: GlassSheetProps) {
   const [isOpen, setOpen] = useControllable(open, defaultOpen, onOpenChange)
   const [size, setSize] = useControllable(detent, defaultDetent, onDetentChange)
-  const scrim = usePresence<HTMLDivElement>(isOpen, 'lg-fade')
+  const scrim = usePresence<HTMLDivElement>(isOpen && modal, 'lg-fade')
+  /** The detents of the sheet from low to high. */
+  const steps = ORDER.filter((d) => detents.includes(d))
   const sheet = usePresence<HTMLElement>(isOpen, 'lg-sheet')
   // The backdrop raster has no scrim: pass its colour, so the glass shows the dimmed page.
   const glass = useGlass(() => ({ material: 'thick', dim: scrimDim(scrim.ref.current) }))
@@ -53,6 +60,9 @@ export function GlassSheet({
   function down(e: PointerEvent<HTMLDivElement>) {
     if (e.button !== 0) return
     drag.current = { pressed: true, active: false, startY: e.clientY, dy: 0 }
+    // Capture at once, so a fast first move off the grabber still drags. A press
+    // on a header control is not captured: a captured click goes to the handle.
+    if (!dragBlocked(e.target)) capture(e)
   }
   function move(e: PointerEvent<HTMLDivElement>) {
     const d = drag.current
@@ -61,11 +71,12 @@ export function GlassSheet({
     if (!d.active) {
       // A press becomes a drag only after a few px: a press on a header button stays a click.
       if (Math.abs(delta) < 6) return
+      // A press on a header control is captured here.
       capture(e)
       d.active = true
     }
     // Pulling up past the top detent resists.
-    d.dy = delta < 0 && (size === 'large' || !detents.includes('large')) ? delta / 4 : delta
+    d.dy = delta < 0 && steps.indexOf(size) >= steps.length - 1 ? delta / 4 : delta
     setDy(d.dy)
   }
   function up() {
@@ -74,10 +85,12 @@ export function GlassSheet({
     if (!d.active) return
     d.active = false
     setDy(0)
+    // Down goes to the next lower detent, or closes the sheet from the lowest one. Up goes one detent higher.
+    const i = steps.indexOf(size)
     if (d.dy > 110) {
-      if (size === 'large' && detents.includes('medium')) setSize('medium')
+      if (i > 0) setSize(steps[i - 1])
       else if (dismissible) setOpen(false)
-    } else if (d.dy < -60 && size === 'medium' && detents.includes('large')) setSize('large')
+    } else if (d.dy < -60 && i >= 0 && i < steps.length - 1) setSize(steps[i + 1])
   }
 
   useEffect(() => {
@@ -116,7 +129,7 @@ export function GlassSheet({
     <Layer>
       {scrim.mounted && <div ref={scrim.ref} className={cx('lg-scrim', scrim.className)} onClick={() => dismissible && setOpen(false)} />}
       {sheet.mounted && (
-        <section ref={sheetRefs} className={cx('lg-glass lg-sheet', `lg-sheet--${size}`, sheet.className, className)} style={style} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>
+        <section ref={sheetRefs} className={cx('lg-glass lg-sheet', `lg-sheet--${size}`, sheet.className, className)} style={style} role="dialog" aria-modal={modal || undefined} aria-label={label} tabIndex={-1}>
           <div className="lg-sheet__handle" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
             <span className="lg-sheet__grabber" />
             {header}
